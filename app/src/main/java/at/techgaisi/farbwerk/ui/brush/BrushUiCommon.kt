@@ -43,13 +43,17 @@ internal object BrushUiColors {
 
     // Tokens der Pinselbibliothek laut UI_SPEC §0/§4 (lokal, solange Theme.kt sie nicht führt)
     /** `panelInset`: Hintergrund der Set-Kacheln. */
-    val tile = Color(0xFF3A3A3C)
+    val tile = Color(0x0FFFFFFF)
+    /** Text der Bibliothek (nicht ausgewählt). */
+    val text = Color(0xFFC8C8C8)
+    /** Dunklere rechte Spalte mit den Pinseln. */
+    val listShade = Color(0x2E000000)
     /** `rowPressed`: Kachel/Zeile gedrückt. */
     val tilePressed = Color(0xFF48484A)
     /** `accent` / `selectRow` (Pinsel): ausgewählte Kachel und Pinselzeile. */
-    val selection = Color(0xFF0A84FF)
+    val selection = Color(0xFF3174F6)
     /** Set-Symbole inaktiv (weiß @ 80 %). */
-    val tileIcon = Color(0xCCFFFFFF)
+    val tileIcon = Color(0xFF999999)
     /** `textSecondary`: weiß @ 55 %. */
     val textSecondary = Color(0x8CFFFFFF)
 }

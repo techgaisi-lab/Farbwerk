@@ -140,65 +140,54 @@ object AppIcons {
         }
     }
 
-    /** Wischen: ausgestreckter Zeigefinger (Umriss) mit Handballen, leicht schräg. */
-    val Smudge = icon("smudge", STROKE_RIGHT) {
-        stroke {
-            // Zeigefinger
+    /** Wischen: gefüllte Hand mit ausgestrecktem Zeigefinger, leicht schräg. */
+    val Smudge = icon("smudge", 1.2f) {
+        val hand: PathBuilder.() -> Unit = {
             moveTo(9.6f, 13.2f)
             lineTo(5.6f, 6.4f)
-            curveTo(5.0f, 5.3f, 6.4f, 4.2f, 7.3f, 5.2f)
-            lineTo(11.6f, 11.0f)
-            // Fingerknöchel der übrigen Finger und Handballen
-            curveTo(12.0f, 9.8f, 13.6f, 9.8f, 14.0f, 10.9f)
-            curveTo(14.5f, 9.9f, 16.0f, 10.0f, 16.3f, 11.2f)
-            curveTo(16.9f, 10.4f, 18.3f, 10.8f, 18.4f, 12.0f)
-            lineTo(18.9f, 15.6f)
-            curveTo(19.3f, 18.8f, 16.6f, 20.9f, 13.6f, 20.6f)
-            curveTo(11.2f, 20.4f, 9.8f, 18.8f, 8.6f, 17.2f)
-            lineTo(6.6f, 14.6f)
-            curveTo(6.0f, 13.7f, 7.2f, 12.6f, 8.1f, 13.4f)
-            lineTo(9.6f, 14.8f)
-        }
-    }
-
-    /** Radieren: schräger Radiergummi, unteres Drittel gefüllt. */
-    val Erase = icon("erase", STROKE_RIGHT) {
-        stroke {
-            moveTo(14.2f, 3.9f)
-            lineTo(20.1f, 9.8f)
-            lineTo(11.2f, 18.7f)
-            quadTo(10.8f, 19.1f, 10.2f, 19.1f)
-            lineTo(7.6f, 19.1f)
-            quadTo(7.0f, 19.1f, 6.6f, 18.7f)
-            lineTo(4.3f, 16.4f)
-            quadTo(3.9f, 16.0f, 4.3f, 15.6f)
-            close()
-            moveTo(12.6f, 19.1f); lineTo(19.6f, 19.1f)
-        }
-        fill {
-            moveTo(8.4f, 9.6f)
-            lineTo(14.4f, 15.6f)
-            lineTo(11.2f, 18.7f)
-            quadTo(10.8f, 19.1f, 10.2f, 19.1f)
-            lineTo(7.6f, 19.1f)
-            quadTo(7.0f, 19.1f, 6.6f, 18.7f)
-            lineTo(4.3f, 16.4f)
-            quadTo(3.9f, 16.0f, 4.3f, 15.6f)
+            curveTo(5.0f, 5.0f, 6.6f, 3.8f, 7.6f, 5.0f)
+            lineTo(11.8f, 10.4f)
+            curveTo(12.4f, 9.4f, 13.8f, 9.4f, 14.3f, 10.5f)
+            curveTo(14.9f, 9.6f, 16.3f, 9.8f, 16.6f, 11.0f)
+            curveTo(17.3f, 10.3f, 18.5f, 10.8f, 18.6f, 12.0f)
+            lineTo(19.1f, 15.6f)
+            curveTo(19.5f, 18.8f, 16.7f, 21.0f, 13.6f, 20.7f)
+            curveTo(11.2f, 20.5f, 9.8f, 18.8f, 8.6f, 17.2f)
+            lineTo(6.4f, 14.5f)
+            curveTo(5.8f, 13.4f, 7.2f, 12.4f, 8.1f, 13.2f)
+            lineTo(9.4f, 14.4f)
             close()
         }
+        fill(hand)
+        stroke(block = hand)
     }
 
-    /** Ebenen: zwei versetzte Quadrate – hinten Umriss, vorne gefüllt (mit Lücke dazwischen). */
+    /** Radieren: gefüllter schräger Radiergummi, das untere Drittel durch eine Fuge abgesetzt. */
+    val Erase = icon("erase", 1.6f) {
+        val body: PathBuilder.() -> Unit = {
+            moveTo(14.6f, 4.0f); lineTo(20.0f, 9.4f); lineTo(14.6f, 14.8f); lineTo(9.2f, 9.4f); close()
+        }
+        val cap: PathBuilder.() -> Unit = {
+            moveTo(7.4f, 11.2f); lineTo(12.8f, 16.6f); lineTo(10.0f, 19.4f); lineTo(8.2f, 19.4f); lineTo(4.6f, 15.8f); lineTo(4.6f, 14.0f); close()
+        }
+        fill(body); stroke(block = body)
+        fill(cap); stroke(block = cap)
+    }
+
+    /** Ebenen: zwei gefüllte, versetzte Quadrate mit schmaler Fuge dazwischen. */
     val Layers = icon("layers", STROKE_RIGHT) {
-        stroke {
-            moveTo(8.2f, 5.8f)
+        fill {
+            moveTo(8.2f, 7.1f)
             lineTo(8.2f, 5.2f)
             quadTo(8.2f, 3.2f, 10.2f, 3.2f)
             lineTo(18.8f, 3.2f)
             quadTo(20.8f, 3.2f, 20.8f, 5.2f)
             lineTo(20.8f, 13.8f)
             quadTo(20.8f, 15.8f, 18.8f, 15.8f)
-            lineTo(18.2f, 15.8f)
+            lineTo(16.9f, 15.8f)
+            lineTo(16.9f, 9.6f)
+            quadTo(16.9f, 7.1f, 14.4f, 7.1f)
+            close()
         }
         fill {
             moveTo(5.2f, 8.2f)

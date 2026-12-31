@@ -31,6 +31,7 @@ abstract class Context {
     abstract fun getSystemService(name: String): Any?
     abstract fun startActivity(intent: Intent)
 
+    val applicationInfo: android.content.pm.ApplicationInfo get() = android.content.pm.ApplicationInfo()
     fun getExternalFilesDir(type: String?): File? = File(filesDir, type ?: "external").apply { mkdirs() }
     fun getDir(name: String, mode: Int): File = File(filesDir.parentFile, "app_$name").apply { mkdirs() }
     fun getString(id: Int): String = resources.getString(id)
@@ -48,6 +49,10 @@ abstract class Context {
         const val VIBRATOR_SERVICE = "vibrator"
         const val WINDOW_SERVICE = "window"
     }
+}
+
+interface ComponentCallbacks2 {
+    companion object { const val TRIM_MEMORY_RUNNING_LOW = 10 }
 }
 
 /** Basis für Activity: delegiert an einen anderen Kontext (wie auf Android). */

@@ -747,8 +747,8 @@ class BrushLibrary(private val context: Context) {
 
     companion object {
         /** Größe der Strichvorschau in der Pinselbibliothek (px). */
-        const val PANEL_PREVIEW_W = 704
-        const val PANEL_PREVIEW_H = 64
+        const val PANEL_PREVIEW_W = 672
+        const val PANEL_PREVIEW_H = 126
         const val SET_RECENT = "_recent"
         const val SET_FAVORITES = "_favorites"
         const val SET_CUSTOM = "eigene"

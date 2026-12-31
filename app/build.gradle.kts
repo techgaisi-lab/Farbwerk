@@ -12,8 +12,8 @@ android {
         applicationId = "at.techgaisi.farbwerk"
         minSdk = 29
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.0.0"
+        versionCode = 27
+        versionName = "2.0.0"
     }
 
     buildTypes {
@@ -32,6 +32,18 @@ android {
     buildFeatures {
         compose = true
     }
+    // Compose-Ressourcen für die gerenderten Screens (ScreensTest)
+    testOptions { unitTests.isIncludeAndroidResources = true }
+}
+
+tasks.withType<Test>().configureEach {
+    val testHome = providers.gradleProperty("farbwerk.testHome").orNull?.let { file(it) }
+        ?: layout.buildDirectory.dir("test-home").get().asFile
+    val testTemp = File(testHome, "tmp")
+    doFirst { testHome.mkdirs(); testTemp.mkdirs() }
+    systemProperty("user.home", testHome.absolutePath)
+    systemProperty("java.io.tmpdir", testTemp.absolutePath)
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
 
 dependencies {
@@ -49,4 +61,7 @@ dependencies {
     // Bewegungsvorhersage für Stift/Finger (geringere sichtbare Latenz beim Malen)
     implementation("androidx.input:input-motionprediction:1.0.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 }

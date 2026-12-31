@@ -33,10 +33,10 @@ import at.techgaisi.farbwerk.brush.BrushLibrary
  * Hat ein Set ein vom Nutzer festgelegtes Zeichen/Emoji, wird stattdessen dieses angezeigt.
  */
 @Composable
-internal fun SetIcon(setId: String, emoji: String?, tint: Color, size: Dp = 14.dp) {
+internal fun SetIcon(setId: String, emoji: String?, tint: Color, size: Dp = 20.dp) {
     if (!emoji.isNullOrBlank()) {
         Box(Modifier.size(size + 2.dp), contentAlignment = Alignment.Center) {
-            Text(emoji, fontSize = 12.sp, maxLines = 1, color = tint)
+            Text(emoji, fontSize = 15.sp, maxLines = 1, color = tint)
         }
         return
     }
@@ -375,7 +375,7 @@ internal fun RowCheckMark(tint: Color, size: Dp = 12.dp) {
 
 /** Dünnes „+“ (22 dp, 1,5 dp Strich) für die Titelzeile. */
 @Composable
-internal fun ThinPlus(tint: Color, size: Dp = 22.dp, strokeWidth: Dp = 1.5.dp) {
+internal fun ThinPlus(tint: Color, size: Dp = 24.dp, strokeWidth: Dp = 3.dp) {
     Canvas(Modifier.size(size)) {
         val w = strokeWidth.toPx()
         val s = this.size.width

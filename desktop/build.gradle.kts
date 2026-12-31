@@ -32,6 +32,8 @@ sourceSets {
     main {
         // Kompatibilitätsschicht (android.*, androidx.* Nachbildungen) + unveränderte App-Quellen
         kotlin.srcDirs("src/main/kotlin", "../app/src/main/java")
+        // Android-FrameMetrics; Ersatz in src/main/kotlin/diagnostics
+        kotlin.exclude("at/techgaisi/farbwerk/render/EngineDiagnostics.kt")
         // Schriften (res/font/*.ttf) als Klassenpfad-Ressourcen unter "font/…"
         resources.srcDirs("src/main/resources", "../app/src/main/res")
     }

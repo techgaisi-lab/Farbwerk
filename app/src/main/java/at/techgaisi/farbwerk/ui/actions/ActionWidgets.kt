@@ -99,15 +99,15 @@ internal data class ActionTokens(
 )
 
 private val DarkActionTokens = ActionTokens(
-    inset = Color(0xFF3A3A3C),
+    inset = Color(0x0FFFFFFF),
     pressed = Color(0xFF48484A),
     separator = Color(0x14FFFFFF),
-    accent = Color(0xFF0A84FF),
-    toggleOff = Color(0xFF5A5A5E),
-    text = Color.White,
+    accent = Color(0xFF3174F6),
+    toggleOff = Color(0x30FFFFFF),
+    text = Color(0xFFC8C8C8),
     textSecondary = Color(0x8CFFFFFF),
     textDisabled = Color(0x59FFFFFF),
-    icon = Color(0xD9FFFFFF),
+    icon = Color(0xFFC3C3C3),
     destructive = Color(0xFFFF453A),
 )
 
@@ -132,12 +132,12 @@ internal fun actionTokens(): ActionTokens =
 /** true, solange eine Zeile innerhalb eines [ActionGroup]-Containers liegt. */
 internal val LocalInGroup = staticCompositionLocalOf { false }
 
-private val RowHeight = 38.dp
-private val RowPadGroup = 12.dp
+private val RowHeight = 42.dp
+private val RowPadGroup = 14.dp
 private val RowPadPlain = 16.dp
-private val GroupRadius = 9.dp
-private val GroupSideMargin = 12.dp
-private val GroupSpacing = 14.dp
+private val GroupRadius = 12.dp
+private val GroupSideMargin = 11.dp
+private val GroupSpacing = 12.dp
 
 // =====================================================================================
 // Seiten & Gruppen
@@ -306,15 +306,15 @@ fun FwToggle(checked: Boolean, onChange: ((Boolean) -> Unit)?, modifier: Modifie
     val t = actionTokens()
     val frac by animateFloatAsState(if (checked) 1f else 0f, tween(150), label = "toggle")
     val track by animateColorAsState(if (checked) t.accent else t.toggleOff, tween(150), label = "toggleTrack")
-    var m = modifier.size(44.dp, 26.dp).alpha(if (enabled) 1f else 0.45f).clip(CircleShape).background(track)
+    var m = modifier.size(50.dp, 31.dp).alpha(if (enabled) 1f else 0.45f).clip(CircleShape).background(track)
     if (onChange != null) {
         m = m.toggleable(checked, remember { MutableInteractionSource() }, indication = null, enabled = enabled,
             role = Role.Switch, onValueChange = onChange)
     }
     Box(m) {
         Box(
-            Modifier.offset(x = 2.dp + 18.dp * frac, y = 2.dp).size(22.dp)
-                .shadow(1.5.dp, CircleShape).background(Color.White, CircleShape)
+            Modifier.offset(x = 2.dp + 19.dp * frac, y = 2.dp).size(27.dp)
+                .shadow(1.5.dp, CircleShape).background(Color(0xFFC8C8C8), CircleShape)
         )
     }
 }
@@ -354,6 +354,7 @@ fun CheckRow(label: String, selected: Boolean, enabled: Boolean = true, onClick:
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SliderRow(
     label: String,
@@ -374,9 +375,18 @@ fun SliderRow(
         Slider(
             value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange,
             onValueChangeFinished = onDone, valueRange = range, steps = steps,
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = t.accent,
-                inactiveTrackColor = t.toggleOff, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
-            modifier = Modifier.height(30.dp)
+            // Dünne Linie mit kleinem Punkt, der gefüllte Teil in `accent`
+            thumb = { Box(Modifier.size(11.dp).background(t.accent, CircleShape)) },
+            track = {
+                val f = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+                    val y = size.height / 2
+                    val round = androidx.compose.ui.graphics.StrokeCap.Round
+                    drawLine(t.toggleOff, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 2.5.dp.toPx(), round)
+                    drawLine(t.accent, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width * f, y), 2.5.dp.toPx(), round)
+                }
+            },
+            modifier = Modifier.height(26.dp)
         )
     }
 }

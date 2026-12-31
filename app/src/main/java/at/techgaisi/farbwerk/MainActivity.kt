@@ -28,6 +28,9 @@ class MainActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
         window.isStatusBarContrastEnforced = false
         state = (lastCustomNonConfigurationInstanceCompat() as? EditorState) ?: EditorState(applicationContext)
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            at.techgaisi.farbwerk.render.EngineDiagnostics.attach(window, state)
+        }
         setContent {
             FarbwerkTheme(light = state.prefs.lightInterface) {
                 BackHandler(enabled = !state.showGallery) {
@@ -43,6 +46,43 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /**
+     * Höchste Bildrate des Displays anfordern (Tab S10: 120 Hz). Manche Geräte drosseln Apps ohne ausdrücklichen
+     * Wunsch auf 60 Hz – jeder Strich hinge dann ein halbes bis ganzes Bild länger hinter dem Stift.
+     *
+     * Der Wunsch gilt nur, solange die App bedient wird. Danach darf das Gerät die Bildrate senken; eine ruhende Leinwand
+     * dauerhaft mit 120 Hz anzuzeigen kostet nur Akku und wärmt das Tablet.
+     */
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        keepFastDisplay()
+    }
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val relaxDisplay = Runnable {
+        if (::state.isInitialized && state.strokeActive) keepFastDisplay()
+        else if (window.attributes.preferredDisplayModeId != 0) window.attributes = window.attributes.apply { preferredDisplayModeId = 0 }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        keepFastDisplay()
+    }
+
+    private fun keepFastDisplay() {
+        handler.removeCallbacks(relaxDisplay)
+        handler.postDelayed(relaxDisplay, DISPLAY_IDLE_MS)
+        if (window.attributes.preferredDisplayModeId != 0) return
+        @Suppress("DEPRECATION") val display = windowManager.defaultDisplay ?: return
+        val now = display.mode ?: return
+        val best = display.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
+    }
+
+    private companion object { const val DISPLAY_IDLE_MS = 8_000L }
 
     private fun lastCustomNonConfigurationInstanceCompat(): Any? = null
 
@@ -73,7 +113,17 @@ class MainActivity : ComponentActivity() {
         if (::state.isInitialized) state.saveNow()
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::state.isInitialized && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            at.techgaisi.farbwerk.render.EngineMemory.clearCaches()
+            state.undo.trimMemory(at.techgaisi.farbwerk.render.EngineMemory.budgetBytes)
+        }
+    }
+
     override fun onDestroy() {
+        handler.removeCallbacks(relaxDisplay)
+        at.techgaisi.farbwerk.render.EngineDiagnostics.detach(window)
         // App wird beendet: laufendes Speichern zu Ende führen, bevor der Prozess verschwinden kann
         // (Desktop beendet den Prozess direkt danach). Wartet nur, wenn wirklich etwas aussteht.
         if (::state.isInitialized) state.store.awaitIdle(20_000)

@@ -74,19 +74,44 @@ import kotlin.math.sqrt
 @Composable
 internal fun SectionHeader(text: String) {
     val ui = LocalUi.current
-    Text(text.uppercase(), color = ui.textMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp,
-        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+    Text(text, color = ui.text, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 7.dp, top = 24.dp, bottom = 12.dp))
 }
 
-/** Dünner Regler im Stil des Studios. */
+/** Farben des Pinselstudios (drei leicht abgestufte dunkle Flächen). */
+internal object StudioColors {
+    val list = Color(0xFF1C1C1C)
+    val settings = Color(0xFF1F1F1F)
+    val pad = Color(0xFF232323)
+    val pill = Color(0xFF292929)
+    val line = Color(0xFF333333)
+    val label = Color(0xFF9A9A9A)
+    val done = Color(0xFFFC9F02)
+}
+
+/**
+ * Regler im Stil des Studios: 2,5 dp dünne Linie mit kleinem Punkt (Ø 10 dp) in `accent`. Bereiche mit
+ * negativem Anfang bekommen einen senkrechten Strich an der Nullstelle.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun StudioSlider(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int = 0, onChange: (Float) -> Unit) {
     val ui = LocalUi.current
     Slider(
         value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, steps = steps,
         modifier = Modifier.fillMaxWidth().height(28.dp),
-        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = ui.accent, inactiveTrackColor = ui.divider,
-            activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+        thumb = { Box(Modifier.size(10.dp).clip(CircleShape).background(ui.accent)) },
+        track = {
+            Canvas(Modifier.fillMaxWidth().height(20.dp)) {
+                val y = size.height / 2
+                val over = 5.dp.toPx()   // Linie reicht bis zur Außenkante des Punkts
+                drawLine(StudioColors.line, Offset(-over, y), Offset(size.width + over, y), 2.5.dp.toPx(), StrokeCap.Round)
+                if (range.start < 0f && range.endInclusive > 0f) {
+                    val x = size.width * (-range.start / (range.endInclusive - range.start))
+                    drawLine(StudioColors.line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                }
+            }
+        },
     )
 }
 
@@ -100,15 +125,16 @@ internal fun ParamSlider(work: Brush, p: BP, onChange: () -> Unit) {
     var dialog by remember { mutableStateOf(false) }
     val v = work[p]
     val coupled = p.dyn && (work.pressureCoupling(p) != 0f || work.tiltCoupling(p) != 0f)
-    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+    Column(Modifier.fillMaxWidth().height(66.dp).padding(start = 8.dp, end = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(p.label, color = ui.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Text(p.label, color = StudioColors.label, fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f))
             if (coupled) Box(Modifier.size(6.dp).clip(CircleShape).background(ui.accent))
             Spacer(Modifier.width(6.dp))
             Text(
-                p.format(v), color = ui.textMuted, fontSize = 13.sp,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { dialog = true }
-                    .background(ui.panelElevated).padding(horizontal = 8.dp, vertical = 3.dp),
+                p.format(v), color = StudioColors.label, fontSize = 15.sp, maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.clip(CircleShape).clickable { dialog = true }
+                    .background(StudioColors.pill).widthIn(min = 72.dp).padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
         val pixels = p.kind == ParamKind.PIXELS
@@ -213,11 +239,9 @@ private fun fmtNum(f: Float): String =
 /** Schalter-Zeile. */
 @Composable
 internal fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val ui = LocalUi.current
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = ui.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = ui.accent, checkedThumbColor = Color.White))
+    Row(Modifier.fillMaxWidth().height(51.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = StudioColors.label, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        at.techgaisi.farbwerk.ui.common.FwToggle(checked, onChange)
     }
 }
 
@@ -225,15 +249,15 @@ internal fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> U
 @Composable
 internal fun ChoiceRow(label: String, options: Array<String>, selected: Int, onSelect: (Int) -> Unit) {
     val ui = LocalUi.current
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label, color = ui.text, fontSize = 15.sp)
-        Spacer(Modifier.height(6.dp))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Text(label, color = StudioColors.label, fontSize = 16.sp)
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             options.forEachIndexed { i, o ->
                 val sel = i == selected
                 Text(
                     o, color = if (sel) Color.White else ui.text, fontSize = 13.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (sel) ui.accent else ui.panelElevated)
+                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (sel) ui.accent else StudioColors.pill)
                         .clickable { onSelect(i) }.padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }

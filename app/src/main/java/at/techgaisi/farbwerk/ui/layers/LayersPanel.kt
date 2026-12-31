@@ -121,6 +121,7 @@ import at.techgaisi.farbwerk.render.LayerGroups
 import at.techgaisi.farbwerk.selection.ClipboardOps
 import at.techgaisi.farbwerk.ui.common.PanelCard
 import at.techgaisi.farbwerk.ui.theme.LocalUi
+import at.techgaisi.farbwerk.ui.theme.UiMetrics
 import at.techgaisi.farbwerk.ui.theme.UiColors
 import at.techgaisi.farbwerk.undo.LambdaAction
 import kotlinx.coroutines.Dispatchers
@@ -137,24 +138,24 @@ import kotlin.math.roundToInt
 // =============================================================================================
 
 // Maße laut UI_SPEC §5 (Ebenen-Panel)
-private val ROW_HEIGHT = 52.dp
-private val MASK_ROW_HEIGHT = 46.dp
-private val THUMB = 40.dp
-private val MASK_THUMB = 32.dp
-private val THUMB_RADIUS = 3.dp
-private val ROW_RADIUS = 6.dp
+private val ROW_HEIGHT = 60.dp
+private val MASK_ROW_HEIGHT = 54.dp
+private val THUMB = 48.dp
+private val MASK_THUMB = 38.dp
+private val THUMB_RADIUS = 5.dp
+private val ROW_RADIUS = 12.dp
 /** Innenabstand der Zeilen (links/rechts). */
-private val ROW_PAD = 10.dp
+private val ROW_PAD = 18.dp
 /** Abstand der ausgewählten (abgerundeten) Zeilenfläche zum Panelrand. */
-private val ROW_INSET = 4.dp
+private val ROW_INSET = 10.dp
 /** Zusätzliche Einrückung von Gruppenmitgliedern. */
 private val GROUP_INDENT = 18.dp
-private val CHECKBOX = 20.dp
+private val CHECKBOX = 22.dp
 private val ACTION_WIDTH = 66.dp
 
 // Farben laut UI_SPEC §0 (lokal, da nicht alle als gemeinsame Tokens existieren)
 /** Primär ausgewählte Ebene: helles Blau-Violett (heller als der Akzent). */
-private val PRIMARY_ROW = Color(0xFF5E7CFF)
+private val PRIMARY_ROW = Color(0xFF3174F6)
 /** Sekundärauswahl (gedämpftes Blau). */
 private val SECONDARY_BLUE = Color(0xFF2E4C8F)
 /** Haarlinie zwischen Zeilen: Weiß @ 8 %. */
@@ -616,9 +617,9 @@ fun LayersPanel(state: EditorState, modifier: Modifier = Modifier) {
 private fun LayersHeader(c: PanelController, doc: ArtDocument, rev: Int) {
     val ui = LocalUi.current
     val state = c.state
-    // Titel 22 sp / 700, links 20 dp; Titelzeile 52 dp; „+“ 22 dp dünn, rechts 18 dp (UI_SPEC §3)
+    // Titel 24 sp / 700, links 20 dp; Titelzeile 64 dp; „+“ 22 dp, Mitte 32 dp vom Rand (UI_SPEC §3)
     Row(
-        Modifier.fillMaxWidth().height(52.dp).padding(start = 12.dp, end = 7.dp),
+        Modifier.fillMaxWidth().height(64.dp).padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box {
@@ -629,7 +630,7 @@ private fun LayersHeader(c: PanelController, doc: ArtDocument, rev: Int) {
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Ebenen", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Ebenen", color = ui.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 val n = LayerOps.selectedLayers(doc).size
                 if (n > 1) {
                     Spacer(Modifier.width(8.dp))
@@ -639,13 +640,13 @@ private fun LayersHeader(c: PanelController, doc: ArtDocument, rev: Int) {
             if (c.layerMenu) LayerMenu(c, doc) { c.layerMenu = false }
         }
         Spacer(Modifier.weight(1f))
-        // Trefferfläche 44 dp, Symbol 22 dp mittig → sichtbarer rechter Abstand 7 + 11 = 18 dp
+        // Trefferfläche 44 dp, Symbol 22 dp mittig → sichtbarer rechter Abstand 10 + 11 = 21 dp
         Box(
             Modifier.size(44.dp).clip(RoundedCornerShape(ROW_RADIUS)).clickable {
                 c.closeTransient(); LayerOps.addLayer(state)
             }.semantics { contentDescription = "Neue Ebene" },
             contentAlignment = Alignment.Center,
-        ) { ThinPlus(Modifier.size(22.dp), Color.White) }
+        ) { ThinPlus(Modifier.size(22.dp), ui.text) }
     }
 }
 
@@ -653,7 +654,7 @@ private fun LayersHeader(c: PanelController, doc: ArtDocument, rev: Int) {
 @Composable
 private fun ThinPlus(modifier: Modifier, color: Color) {
     Canvas(modifier) {
-        val s = 1.5.dp.toPx()
+        val s = 3.dp.toPx()
         val m = size.minDimension / 2f
         drawLine(color, Offset(center.x - m, center.y), Offset(center.x + m, center.y), s, StrokeCap.Round)
         drawLine(color, Offset(center.x, center.y - m), Offset(center.x, center.y + m), s, StrokeCap.Round)
@@ -952,7 +953,7 @@ private fun LayerRow(c: PanelController, item: RowItem.LayerItem, doc: ArtDocume
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(l.name, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Normal,
+                Text(l.name, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Normal,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val flags = buildList {
                     if (l.locked) add("Gesperrt")
@@ -1173,7 +1174,7 @@ private fun BackgroundRow(c: PanelController, doc: ArtDocument, rev: Int) {
                 .border(0.5.dp, SEPARATOR, shape)
         )
         Spacer(Modifier.width(12.dp))
-        Text("Hintergrundfarbe", color = ui.text, fontSize = 14.sp, modifier = Modifier.weight(1f),
+        Text("Hintergrundfarbe", color = ui.text, fontSize = 15.sp, modifier = Modifier.weight(1f),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         VisibilityBox(doc.backgroundVisible) { LayerOps.toggleBackgroundVisible(c.state) }
     }
@@ -1373,7 +1374,7 @@ private fun BlendBar(state: EditorState, l: Layer, rev: Int) {
 // =============================================================================================
 
 /** Positioniert ein Menü links neben der Ankerzeile (bzw. rechts, wenn links kein Platz ist). */
-private class SideMenuPosition(private val gap: Int, private val margin: Int, private val rowLeft: () -> Int) :
+private class SideMenuPosition(private val gap: Int, private val margin: Int, private val top: Int, private val rowLeft: () -> Int) :
     PopupPositionProvider {
     var placedLeft = true
     override fun calculatePosition(
@@ -1385,7 +1386,8 @@ private class SideMenuPosition(private val gap: Int, private val margin: Int, pr
         if (!placedLeft) x = (anchorBounds.right + gap).coerceAtMost(windowSize.width - popupContentSize.width - margin)
         val cy = anchorBounds.top + anchorBounds.height / 2
         val y = (cy - popupContentSize.height / 2)
-            .coerceIn(margin, (windowSize.height - popupContentSize.height - margin).coerceAtLeast(margin))
+            // nie über die obere Leiste ragen
+            .coerceIn(top, (windowSize.height - popupContentSize.height - margin).coerceAtLeast(top))
         return IntOffset(x, y)
     }
 }
@@ -1403,6 +1405,7 @@ private fun SideMenu(onDismiss: () -> Unit, content: @Composable ColumnScope.() 
     val provider = remember {
         SideMenuPosition(
             with(density) { 10.dp.roundToPx() }, with(density) { 8.dp.roundToPx() },
+            with(density) { (UiMetrics.topBarHeight + UiMetrics.popoverGap).roundToPx() },
         ) { panelLeftPx }
     }
     val visible = remember { MutableTransitionState(false) }.apply { targetState = true }

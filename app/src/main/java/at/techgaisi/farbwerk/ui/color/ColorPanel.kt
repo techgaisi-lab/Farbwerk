@@ -1,5 +1,11 @@
 package at.techgaisi.farbwerk.ui.color
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -84,9 +90,9 @@ enum class ColorTab(val label: String) {
 private var lastTab by mutableStateOf(ColorTab.DISC)
 
 /** Breite des schwebenden Panels (UI_SPEC §7). */
-private val FLOAT_WIDTH = 300.dp
+private val FLOAT_WIDTH = 260.dp
 /** Bevorzugte Höhe des schwebenden Panels (passt sich kleineren Bildschirmen an). */
-private val FLOAT_HEIGHT = 470.dp
+private val FLOAT_HEIGHT = 390.dp
 /** Mindest-Ziehweg an der Greifleiste, ab dem das angedockte Panel losgelöst wird. */
 private val DETACH_DISTANCE = 28.dp
 
@@ -136,6 +142,8 @@ fun ColorPanel(state: EditorState, modifier: Modifier = Modifier) {
 
     PanelCard(
         modifier
+            // Scheibe & Co. brauchen keine volle Höhe – sonst bleiben große Leerflächen; die Palettenliste schon
+            .then(if (lastTab != ColorTab.PALETTES) Modifier.heightIn(max = if (lastTab == ColorTab.CLASSIC) 600.dp else 520.dp) else Modifier)
             .onGloballyPositioned { panelBounds = it.boundsInWindow() }
             .graphicsLayer {
                 translationX = dragOffset.x
@@ -267,7 +275,6 @@ private fun ColumnScope.ColorPanelBody(
         onClose = onClose,
         subtitleContent = {
             if (tab == ColorTab.HARMONY) HarmonyModeSubtitle(FloatingTokens.textSecondary)
-            else Text(tab.label, color = FloatingTokens.textSecondary, fontSize = 12.sp, maxLines = 1)
         },
         onDrag = onGripDrag,
         onDragEnd = onGripDragEnd,
@@ -282,12 +289,12 @@ private fun ColumnScope.ColorPanelBody(
             // würden mit dem Ziehen im Rad konkurrieren.
             ColorTab.DISC -> DiscTab(model)
             ColorTab.HARMONY -> HarmonyTab(model)
-            ColorTab.CLASSIC -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { ClassicTab(model) }
+            ColorTab.CLASSIC -> ClassicTab(model)
         }
     }
 
-    // Verlauf/Standardpalette wie im Vorbild nur unter Scheibe, Klassisch und Werte
-    if (tab == ColorTab.DISC || tab == ColorTab.CLASSIC || tab == ColorTab.VALUES) MiniStrips(state, model, store)
+    // Verlauf/Standardpalette nur im angedockten Panel unter Scheibe, Klassisch und Werte
+    if (!floating && (tab == ColorTab.DISC || tab == ColorTab.CLASSIC || tab == ColorTab.VALUES)) MiniStrips(state, model, store)
     TabBar(tab) { lastTab = it }
 }
 
@@ -374,7 +381,7 @@ private fun MiniStrips(state: EditorState, model: HsvModel, store: PaletteStore)
 @Composable
 private fun TabBar(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().height(52.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ColorTab.entries.forEach { t ->
@@ -383,6 +390,7 @@ private fun TabBar(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
                 Modifier
                     .weight(1f)
                     .height(40.dp)
+                    .semantics { contentDescription = t.label; role = Role.Tab; this.selected = active }
                     .clickable(remember { MutableInteractionSource() }, indication = null) { onSelect(t) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -392,20 +400,20 @@ private fun TabBar(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
     }
 }
 
-/** Selbst gezeichnete Tab-Symbole (22 dp, Strich 1,8 dp). */
+/** Selbst gezeichnete, kräftige Tab-Symbole (20 dp). */
 @Composable
 private fun TabGlyph(tab: ColorTab, tint: Color) {
-    Canvas(Modifier.size(22.dp)) {
+    Canvas(Modifier.size(20.dp)) {
         val s = size.minDimension
         val c = center
-        val sw = 1.8.dp.toPx()
+        val sw = 2.6.dp.toPx()
         when (tab) {
             // Scheibe: Kreisring
-            ColorTab.DISC -> drawCircle(tint, s * 0.34f, c, style = Stroke(sw))
+            ColorTab.DISC -> drawCircle(tint, s / 2 - sw / 2, c, style = Stroke(sw))
             // Klassisch: gefülltes, leicht abgerundetes Quadrat
             ColorTab.CLASSIC -> {
-                val q = s * 0.56f
-                drawRoundRect(tint, Offset(c.x - q / 2, c.y - q / 2), Size(q, q), CornerRadius(2.5.dp.toPx()))
+                val q = s * 0.8f
+                drawRoundRect(tint, Offset(c.x - q / 2, c.y - q / 2), Size(q, q), CornerRadius(3.5.dp.toPx()))
             }
             // Harmonie: Y-Gabel (drei Arme aus einem Punkt)
             ColorTab.HARMONY -> {
@@ -414,16 +422,20 @@ private fun TabGlyph(tab: ColorTab, tint: Color) {
                 drawLine(tint, j, Offset(c.x + s * 0.30f, c.y - s * 0.30f), sw, StrokeCap.Round)
                 drawLine(tint, j, Offset(c.x, c.y + s * 0.36f), sw, StrokeCap.Round)
             }
-            // Werte: Schiebereglerlinien (lang/kurz)
+            // Werte: zwei Schieberegler
             ColorTab.VALUES -> {
-                drawLine(tint, Offset(s * 0.14f, s * 0.36f), Offset(s * 0.86f, s * 0.36f), sw, StrokeCap.Round)
-                drawLine(tint, Offset(s * 0.14f, s * 0.64f), Offset(s * 0.56f, s * 0.64f), sw, StrokeCap.Round)
+                val line = 1.8.dp.toPx()
+                for ((y, x) in listOf(0.32f to 0.60f, 0.70f to 0.38f)) {
+                    drawLine(tint, Offset(s * 0.04f, s * y), Offset(s * 0.96f, s * y), line, StrokeCap.Round)
+                    drawCircle(tint, 2.8.dp.toPx(), Offset(s * x, s * y))
+                }
             }
-            // Paletten: 3 × 3 Punkteraster
+            // Paletten: 2 × 3 Felder
             ColorTab.PALETTES -> {
-                val step = s * 0.26f
-                val r = s * 0.075f
-                for (i in -1..1) for (k in -1..1) drawCircle(tint, r, Offset(c.x + i * step, c.y + k * step))
+                val f = s * 0.29f
+                val step = f + s * 0.065f
+                for (i in -1..1) for (k in 0..1) drawRoundRect(tint, Offset(c.x + i * step - f / 2, c.y + (k - 1) * step + s * 0.032f),
+                    Size(f, f), CornerRadius(1.4.dp.toPx()))
             }
         }
     }

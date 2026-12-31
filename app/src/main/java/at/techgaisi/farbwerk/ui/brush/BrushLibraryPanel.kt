@@ -316,16 +316,16 @@ fun BrushLibraryPanel(state: EditorState, modifier: Modifier = Modifier) {
     }
 
     BoxWithConstraints(modifier) {
-        // Set-Spalte 118 dp (UI_SPEC §4); auf breiteren Popovers etwas mehr Platz für längere Set-Namen.
-        val setsW = if (maxWidth >= 440.dp) 132.dp else 118.dp
+        // Set-Spalte: 144 dp breite Kacheln mit 12 dp Rand (UI_SPEC §4), auf schmalen Bildschirmen kleiner.
+        val setsW = if (maxWidth >= 420.dp) 168.dp else 132.dp
         PanelCard(Modifier.fillMaxSize().onGloballyPositioned { panelBounds = it.boundsInRoot() }) {
-            // ---- Titelzeile: 52 dp, Titel 22 sp fett (links 20 dp), dünnes „+“ rechts (18 dp Rand)
+            // ---- Titelzeile: 64 dp, Titel 24 sp fett (links 20 dp), kräftiges „+“ rechts (Mitte 32 dp vom Rand)
             Row(
-                Modifier.fillMaxWidth().height(52.dp).padding(start = 20.dp, end = 10.dp),
+                Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Pinselbibliothek", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                    Text("Pinselbibliothek", color = BrushUiColors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     // Kleine Lupe direkt am Titel (Suche; alternativ Liste nach unten ziehen)
                     Box(
@@ -338,7 +338,7 @@ fun BrushLibraryPanel(state: EditorState, modifier: Modifier = Modifier) {
                     Box(
                         Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)).clickable { addMenu = true },
                         contentAlignment = Alignment.Center,
-                    ) { ThinPlus(Color.White) }
+                    ) { ThinPlus(BrushUiColors.text) }
                     DropdownMenu(addMenu, onDismissRequest = { addMenu = false }, containerColor = ui.panelElevated) {
                         MenuRow("Neuer Pinsel") {
                             addMenu = false
@@ -363,7 +363,7 @@ fun BrushLibraryPanel(state: EditorState, modifier: Modifier = Modifier) {
                 exit = shrinkVertically(tween(140)) + fadeOut(tween(120))) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp)
-                        .height(34.dp).clip(RoundedCornerShape(7.dp)).background(BrushUiColors.tile).padding(horizontal = 10.dp),
+                        .height(40.dp).clip(RoundedCornerShape(10.dp)).background(BrushUiColors.tile).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SmallSearchGlyph(BrushUiColors.textSecondary, 14.dp)
@@ -384,10 +384,10 @@ fun BrushLibraryPanel(state: EditorState, modifier: Modifier = Modifier) {
             Row(Modifier.fillMaxSize()) {
                 // ---- Sets
                 if (!searching) {
-                    // Linke Spalte: Set-Kacheln (links 12 dp, Abstand 6 dp), scrollt unabhängig, ohne Scrollbalken
+                    // Linke Spalte: Set-Kacheln (links 12 dp, Abstand 12 dp), scrollt unabhängig, ohne Scrollbalken
                     LazyColumn(Modifier.width(setsW).fillMaxHeight(), state = setListState,
-                        contentPadding = PaddingValues(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(localSets, key = { it.id }) { s ->
                             val sel = s.id == selectedSet
                             val isDragged = drag?.isSet == true && drag?.id == s.id
@@ -444,16 +444,16 @@ fun BrushLibraryPanel(state: EditorState, modifier: Modifier = Modifier) {
                 AnimatedContent(
                     targetState = if (searching) "_search" else selectedSet,
                     transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(90)) },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    modifier = Modifier.weight(1f).fillMaxHeight().background(BrushUiColors.listShade),
                     label = "brushList",
                 ) { key ->
                     val inRecent = key == BrushLibrary.SET_RECENT
                     LazyColumn(
                         Modifier.fillMaxSize().nestedScroll(pullConnection).onGloballyPositioned { listBounds = it.boundsInRoot() },
                         state = listState,
-                        // Rechte Spalte: Innenabstand rechts 12 dp, Zeilenabstand 2 dp
-                        contentPadding = PaddingValues(start = if (searching) 12.dp else 0.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        // Rechte Spalte: Innenabstand 12 dp, Zeilenabstand 8 dp
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (localBrushes.isEmpty()) item(key = "_empty") {
                             Text(if (searching) "Keine Treffer" else "Keine Pinsel in diesem Set",
@@ -677,12 +677,13 @@ private fun BrushContextMenu(title: String, onDismiss: () -> Unit, entries: List
 /** Angezeigter Kachel-Name eines Sets (virtuelle Sets in Kurzform, damit sie in die 32-dp-Kachel passen). */
 private fun tileLabel(set: BrushSet): String = when (set.id) {
     BrushLibrary.SET_RECENT -> "Zuletzt"
-    else -> set.name
+    // Schmale Spalte: „Kalligrafie & Lettering“ → „Kalligrafie“ statt „Kalligrafie …“
+    else -> if (set.name.length > 12) set.name.substringBefore(" & ") else set.name
 }
 
 /**
- * Set-Kachel der linken Spalte (UI_SPEC §4): 32 dp hoch, Radius 7 dp, Hintergrund `panelInset`,
- * Symbol 14 dp bei x = 10 dp, Name 13 sp / 500 mit 8 dp Abstand. Ausgewählt: ganze Kachel `accent`.
+ * Set-Kachel der linken Spalte (UI_SPEC §4): 50 dp hoch, Radius 12 dp, Hintergrund `panelInset`,
+ * Symbol 20 dp, Name 15 sp / 600 ab x = 44 dp. Ausgewählt: ganze Kachel `accent`.
  * Beim Ziehen eines Pinsels über eine Kachel wird sie als Ablageziel dunkelblau markiert.
  */
 @Composable
@@ -696,7 +697,7 @@ private fun SetRow(
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     val gRef = rememberUpdatedState(gestures)
-    val shape = RoundedCornerShape(7.dp)
+    val shape = RoundedCornerShape(12.dp)
     // Auswahl wechselt sofort (UI_SPEC §11), nur das Anheben beim Ziehen ist animiert
     val bg = when {
         dropTarget -> BrushUiColors.secondarySelection
@@ -708,7 +709,7 @@ private fun SetRow(
     Row(
         modifier
             .fillMaxWidth()
-            .height(32.dp)
+            .height(50.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(if (lifted) Modifier.shadow(10.dp, shape) else Modifier)
             .clip(shape)
@@ -722,13 +723,13 @@ private fun SetRow(
                     override fun onDragEnd(moved: Boolean) = gRef.value.onDragEnd(moved)
                 })
             }
-            .padding(start = 10.dp, end = 6.dp),
+            .padding(start = 14.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SetIcon(set.id, if (set.virtual) null else set.icon, if (highlighted) Color.White else BrushUiColors.tileIcon)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(11.dp))
         Text(
-            tileLabel(set), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            tileLabel(set), color = if (highlighted) Color.White else BrushUiColors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -761,7 +762,7 @@ private fun PreviewImage(lib: BrushLibrary, brush: Brush, version: Int, modifier
 }
 
 /**
- * Pinselzeile der rechten Spalte (UI_SPEC §4): 62 dp hoch, Name oben links (11 sp / 600, 6 dp oben, 10 dp links),
+ * Pinselzeile der rechten Spalte (UI_SPEC §4): 80 dp hoch, Name oben links (13 sp / 600, 12 dp oben, 18 dp links),
  * darunter die weiße Strichvorschau über die volle Breite. Ausgewählt: ganze Zeile `accent`, Radius 6 dp.
  * Rechts oben kleine 12-dp-Symbole (angeheftet, Favorit, eigener Pinsel). Nach links wischen legt die
  * Aktionen frei (federndes Einrasten), Halten öffnet Menü bzw. startet das Ziehen.
@@ -791,13 +792,13 @@ private fun BrushRow(
     val snap = spring<Float>(dampingRatio = 0.75f, stiffness = 500f)
     fun close() { scope.launch { offset.animateTo(0f, snap) } }
 
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(12.dp)
     val scale by animateFloatAsState(if (lifted) 1.03f else 1f, tween(150), label = "rowLift")
     val gRef = rememberUpdatedState(gestures { origin })
     val secondary = if (selected) Color(0xCCFFFFFF) else BrushUiColors.textSecondary
 
     Box(
-        modifier.fillMaxWidth().height(if (subtitle != null) 74.dp else 62.dp)
+        modifier.fillMaxWidth().height(if (subtitle != null) 92.dp else 80.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (lifted) 0.4f else 1f }
             .clip(shape),
     ) {
@@ -822,7 +823,7 @@ private fun BrushRow(
                 .offset { IntOffset(offset.value.roundToInt(), 0) }
                 .fillMaxSize()
                 .clip(shape)
-                .background(if (selected) BrushUiColors.selection else rowBg)
+                .background(if (selected) BrushUiColors.selection else if (offset.value < -0.5f) rowBg.copy(alpha = 1f) else Color.Transparent)
                 .onGloballyPositioned { origin = it.boundsInRoot().topLeft - Offset(offset.value, 0f) }
                 .pointerInput(brush.id, maxShift) {
                     rowGestures({ origin }, swipe = actions.isNotEmpty(), g = object : RowGestures {
@@ -840,11 +841,11 @@ private fun BrushRow(
                 },
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(start = 10.dp, top = 6.dp, end = 7.dp),
+                Modifier.fillMaxWidth().padding(start = 18.dp, top = 12.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    brush.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                    brush.name, color = if (selected) Color.White else BrushUiColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
                 if (pinned) {
@@ -862,9 +863,9 @@ private fun BrushRow(
                 }
             }
             if (subtitle != null) Text(subtitle, color = secondary, fontSize = 10.sp, maxLines = 1,
-                modifier = Modifier.padding(start = 10.dp))
+                modifier = Modifier.padding(start = 18.dp))
             PreviewImage(lib, brush, version,
-                Modifier.fillMaxWidth().weight(1f).padding(start = 4.dp, end = 4.dp, top = 1.dp, bottom = 3.dp))
+                Modifier.fillMaxWidth().weight(1f).padding(start = 11.dp, end = 13.dp, bottom = 10.dp))
         }
     }
 }
