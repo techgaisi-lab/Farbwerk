@@ -29,7 +29,11 @@ import androidx.compose.ui.graphics.Color as ComposeColor
  * Miniaturen neu gezeichnet werden.
  */
 class LayerThumbnailCache {
-    private class Entry(val bitmap: Bitmap) { val image: ImageBitmap = bitmap.asImageBitmap() }
+    private class Entry(val bitmap: Bitmap) {
+        val image: ImageBitmap = bitmap.asImageBitmap()
+        /** Gezeichneter Stand (Pixel-Version bzw. Masken-Bitmap samt Änderungsnummer), null = unbekannt. */
+        var drawn: Any? = null
+    }
 
     private val thumbs = HashMap<String, Entry>()
     private val maskThumbs = HashMap<String, Entry>()
@@ -47,7 +51,7 @@ class LayerThumbnailCache {
     fun image(layerId: String): ImageBitmap? = thumbs[layerId]?.image
     fun maskImage(layerId: String): ImageBitmap? = maskThumbs[layerId]?.image
 
-    /** Zeichnet alle Miniaturen des Dokuments neu. */
+    /** Zeichnet die Miniaturen aller seit dem letzten Aufruf geänderten Ebenen neu. */
     fun refresh(doc: ArtDocument) {
         val scale = THUMB_MAX.toFloat() / max(doc.width, doc.height)
         val tw = (doc.width * scale).roundToInt().coerceAtLeast(1)
@@ -57,15 +61,24 @@ class LayerThumbnailCache {
         for (l in doc.layers) {
             alive += l.id
             val e = obtain(thumbs, l.id, tw, th)
-            e.bitmap.eraseColor(Color.TRANSPARENT)
-            val tc = Canvas(e.bitmap)
-            tc.scale(tw.toFloat() / doc.width, th.toFloat() / doc.height)
-            l.displayOverride?.let { tc.drawBitmap(it, 0f, 0f, paint) } ?: l.drawPixels(tc, paint)
+            val shown = l.displayOverride
+            val stand = if (shown == null) l.pixelStand else null
+            if (stand == null || e.drawn != stand) {
+                e.drawn = stand
+                e.bitmap.eraseColor(Color.TRANSPARENT)
+                val tc = Canvas(e.bitmap)
+                tc.scale(tw.toFloat() / doc.width, th.toFloat() / doc.height)
+                if (shown != null) tc.drawBitmap(shown, 0f, 0f, paint) else l.drawPixels(tc, paint)
+            }
             val m = l.mask
             if (m != null) {
                 val me = obtain(maskThumbs, l.id, tw, th)
-                me.bitmap.eraseColor(Color.BLACK)
-                Canvas(me.bitmap).drawBitmap(m, null, dst, maskPaint)
+                val maskStand = System.identityHashCode(m) to m.generationId
+                if (me.drawn != maskStand) {
+                    me.drawn = maskStand
+                    me.bitmap.eraseColor(Color.BLACK)
+                    Canvas(me.bitmap).drawBitmap(m, null, dst, maskPaint)
+                }
             } else maskThumbs.remove(l.id)
         }
         thumbs.keys.retainAll(alive)

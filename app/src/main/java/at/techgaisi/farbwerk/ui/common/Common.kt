@@ -173,12 +173,12 @@ fun Hairline(modifier: Modifier = Modifier, startIndent: Dp = 0.dp) {
 fun FwToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val ui = LocalUi.current
     val track by animateColorAsState(if (checked) ui.accent else ui.toggleOff, UiMotion.toggle(), label = "tgTrack")
-    val knobX by animateDpAsState(if (checked) 20.dp else 2.dp, UiMotion.toggle(), label = "tgKnob")
+    val knobX by animateDpAsState(if (checked) 21.dp else 2.dp, UiMotion.toggle(), label = "tgKnob")
     Box(
         modifier
-            .size(44.dp, 26.dp)
+            .size(50.dp, 31.dp)
             .graphicsLayer { alpha = if (enabled) 1f else 0.35f }
-            .clip(RoundedCornerShape(13.dp))
+            .clip(CircleShape)
             .background(track)
             .semantics {
                 role = Role.Switch
@@ -191,10 +191,10 @@ fun FwToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier =
         Box(
             Modifier
                 .offset(x = knobX, y = 2.dp)
-                .size(22.dp)
-                .panelShadow(Color(0x40000000), radius = 11.dp, blur = 4.dp, offsetY = 1.dp)
+                .size(27.dp)
+                .panelShadow(Color(0x40000000), radius = 13.5.dp, blur = 4.dp, offsetY = 1.dp)
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(Color(0xFFC8C8C8))
         )
     }
 }
@@ -219,6 +219,8 @@ fun ToolIconButton(
     iconSize: Dp = if (size >= 36.dp) UiMetrics.topIconSize else 24.dp,
     enabled: Boolean = true,
     activeCircle: Dp = 0.dp,
+    /** Dauerhafte Kreisscheibe hinter dem inaktiven Symbol (linke Leistensymbole). */
+    idleCircle: Color = Color.Transparent,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -228,6 +230,7 @@ fun ToolIconButton(
         !enabled -> ui.iconMuted
         circle -> ui.onAccent
         active -> ui.accent
+        activeCircle > 0.dp -> ui.topLeft
         else -> ui.icon
     }
     var pressed by remember { mutableStateOf(false) }
@@ -269,8 +272,8 @@ fun ToolIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (circle) {
-            Box(Modifier.size(activeCircle).clip(CircleShape).background(ui.accent))
+        if (activeCircle > 0.dp) {
+            Box(Modifier.size(activeCircle).clip(CircleShape).background(if (circle) ui.accent else idleCircle))
         }
         Icon(
             icon, null,

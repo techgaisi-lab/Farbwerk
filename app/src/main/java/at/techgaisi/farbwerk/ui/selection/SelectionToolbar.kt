@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -71,8 +69,8 @@ private const val KEY_FEATHER = "feather"
 private const val KEY_SAVED = "saved"
 
 /**
- * Auswahl-Werkzeugleiste unten (nur wenn tool == SELECT): eine Zeile mit den Modi links
- * (Automatisch, Freihand, Rechteck, Ellipse) und den Optionen rechts. Weiche Kante und
+ * Auswahl-Werkzeugleiste unten (nur wenn tool == SELECT): oben die Modi
+ * (Automatisch, Freihand, Rechteck, Ellipse), darunter die Optionen. Weiche Kante und
  * Speichern & Laden öffnen Popover mit Pfeil zum Knopf. Der Schwellenwert der automatischen Auswahl
  * erscheint in der Statusleiste oben (state.statusBar).
  */
@@ -98,57 +96,51 @@ fun SelectionToolbar(state: EditorState, modifier: Modifier = Modifier) {
         BarPopover(tool.savedPanelVisible, anchors[KEY_SAVED] ?: Float.NaN, title = "Speichern & Laden") {
             SavedSelectionsContent(state)
         }
-        FloatingBar(Modifier.widthIn(max = maxW)) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ModeTab("Automatisch", tool.mode == SelectionMode.AUTOMATIC, Icons.Outlined.AutoFixHigh) {
+        ModeOptionsBar(maxW, modes = { m ->
+                ModeTab("Automatisch", tool.mode == SelectionMode.AUTOMATIC, Icons.Outlined.AutoFixHigh, m) {
                     tool.changeMode(SelectionMode.AUTOMATIC)
                 }
-                ModeTab("Freihand", tool.mode == SelectionMode.FREEHAND, Icons.Outlined.Gesture) {
+                ModeTab("Freihand", tool.mode == SelectionMode.FREEHAND, Icons.Outlined.Gesture, m) {
                     tool.changeMode(SelectionMode.FREEHAND)
                 }
-                ModeTab("Rechteck", tool.mode == SelectionMode.RECTANGLE, Icons.Outlined.CropSquare) {
+                ModeTab("Rechteck", tool.mode == SelectionMode.RECTANGLE, Icons.Outlined.CropSquare, m) {
                     tool.changeMode(SelectionMode.RECTANGLE)
                 }
-                ModeTab("Ellipse", tool.mode == SelectionMode.ELLIPSE, Icons.Outlined.RadioButtonUnchecked) {
+                ModeTab("Ellipse", tool.mode == SelectionMode.ELLIPSE, Icons.Outlined.RadioButtonUnchecked, m) {
                     tool.changeMode(SelectionMode.ELLIPSE)
                 }
-                BarDivider()
+        }, options = { m ->
                 val auto = tool.mode == SelectionMode.AUTOMATIC
-                BarButton(Icons.Outlined.AddCircleOutline, "Hinzufügen", active = !tool.subtract && !auto, enabled = !auto) {
+                BarButton(Icons.Outlined.AddCircleOutline, "Hinzufügen", active = !tool.subtract && !auto, enabled = !auto, modifier = m) {
                     tool.setCombine(false)
                 }
-                BarButton(Icons.Outlined.RemoveCircleOutline, "Entfernen", active = tool.subtract) {
+                BarButton(Icons.Outlined.RemoveCircleOutline, "Entfernen", active = tool.subtract, modifier = m) {
                     tool.setCombine(!tool.subtract)
                 }
-                BarButton(Icons.Outlined.InvertColors, "Umkehren", enabled = hasSelection) { tool.invert() }
-                BarButton(Icons.Outlined.ContentCopy, "Kopieren &\nEinfügen", enabled = hasSelection) {
+                BarButton(Icons.Outlined.InvertColors, "Umkehren", enabled = hasSelection, modifier = m) { tool.invert() }
+                BarButton(Icons.Outlined.ContentCopy, "Kopieren &\nEinfügen", enabled = hasSelection, modifier = m) {
                     ClipboardOps.duplicate(state)
                 }
                 BarButton(
                     Icons.Outlined.BlurOn, "Weiche\nKante", active = tool.featherDialogVisible,
                     enabled = hasSelection || tool.featherDialogVisible,
-                    modifier = Modifier.barAnchor(anchors, KEY_FEATHER),
+                    modifier = m.barAnchor(anchors, KEY_FEATHER),
                 ) {
                     if (tool.featherDialogVisible) tool.endFeather() else tool.beginFeather()
                 }
                 BarButton(
                     Icons.Outlined.Bookmarks, "Speichern\n& Laden", active = tool.savedPanelVisible,
-                    modifier = Modifier.barAnchor(anchors, KEY_SAVED),
+                    modifier = m.barAnchor(anchors, KEY_SAVED),
                 ) {
                     if (tool.featherDialogVisible) tool.endFeather()
                     tool.savedPanelVisible = !tool.savedPanelVisible
                 }
-                BarButton(Icons.Outlined.FormatColorFill, "Farbfüllung", active = tool.colorFill) { tool.toggleColorFill() }
-                BarButton(Icons.Outlined.Deselect, "Löschen", enabled = hasSelection) {
+                BarButton(Icons.Outlined.FormatColorFill, "Farbfüllung", active = tool.colorFill, modifier = m) { tool.toggleColorFill() }
+                BarButton(Icons.Outlined.Deselect, "Löschen", enabled = hasSelection, modifier = m) {
                     if (tool.featherDialogVisible) tool.endFeather()
                     tool.clear()
                 }
-            }
-        }
+        })
     }
 }
 

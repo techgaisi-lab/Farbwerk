@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import at.techgaisi.farbwerk.color.ColorMath
 import at.techgaisi.farbwerk.ui.theme.LocalUi
 
@@ -104,8 +106,8 @@ private const val DOUBLE_TAP_MS = 320L
 private const val TAP_MAX_MS = 300L
 
 /**
- * Regler mit Farbverlaufs-Spur (für Farbton/Sättigung/Helligkeit/RGB).
- * [value] 0..1; [onChange] live, [onRelease] beim Loslassen.
+ * Regler mit Farbverlaufs-Spur (für Farbton/Sättigung/Helligkeit/RGB): dünne Linie (4 dp) mit einer kleinen,
+ * in der Farbe gefüllten Pille (16 × 10 dp) als Griff. [value] 0..1; [onChange] live, [onRelease] beim Loslassen.
  */
 @Composable
 fun GradientSlider(
@@ -116,33 +118,33 @@ fun GradientSlider(
     onRelease: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val ui = LocalUi.current
     val density = LocalDensity.current
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(30.dp)
+            .height(44.dp)
             .colorGestures(
                 onPress = { p, s -> onChange(density.xToValue(p.x, s.width.toFloat())) },
                 onRelease = onRelease,
             )
     ) {
-        val r = size.height / 2f
-        val trackH = 14.dp.toPx()
+        val trackH = 4.dp.toPx()
         val top = (size.height - trackH) / 2f
-        // Verlauf exakt über die Spur legen (r … Breite − r): Brush.horizontalGradient ohne Grenzen
-        // spannt sich über die Größe der DrawScope – ohne inset wäre er um r gegenüber dem Wert versetzt.
-        inset(left = r, top = top, right = r, bottom = top) {
+        inset(left = 0f, top = top, right = 0f, bottom = top) {
             drawRoundRect(track, cornerRadius = CornerRadius(trackH / 2))
-            drawRoundRect(ui.divider, cornerRadius = CornerRadius(trackH / 2), style = Stroke(1.dp.toPx()))
         }
-        val cx = r + value.coerceIn(0f, 1f) * (size.width - 2 * r)
-        drawKnob(Offset(cx, size.height / 2f), r - 2.dp.toPx(), thumbColor)
+        val w = 16.dp.toPx()
+        val h = 10.dp.toPx()
+        val x = value.coerceIn(0f, 1f) * (size.width - w)
+        val topLeft = Offset(x, (size.height - h) / 2f)
+        drawRoundRect(thumbColor, topLeft, androidx.compose.ui.geometry.Size(w, h), CornerRadius(h / 2))
+        // Hauchdünne helle Kante, damit der Griff auch bei fast schwarzer Farbe sichtbar bleibt
+        drawRoundRect(Color(0x26FFFFFF), topLeft, androidx.compose.ui.geometry.Size(w, h), CornerRadius(h / 2), style = Stroke(0.5.dp.toPx()))
     }
 }
 
 private fun androidx.compose.ui.unit.Density.xToValue(x: Float, width: Float): Float {
-    val r = 15.dp.toPx()
+    val r = 8.dp.toPx()
     return ((x - r) / (width - 2 * r)).coerceIn(0f, 1f)
 }
 
@@ -186,7 +188,10 @@ fun Swatch(
 /** Beschriftete Zeile: Name – Regler – Wert. */
 @Composable
 fun LabeledSlider(
+    /** Voller Name (Bedienungshilfe). */
     label: String,
+    /** Sichtbarer Kurzname, z. B. „H“. */
+    short: String,
     valueText: String,
     value: Float,
     track: Brush,
@@ -195,13 +200,17 @@ fun LabeledSlider(
     onRelease: () -> Unit,
 ) {
     val ui = LocalUi.current
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = ui.textMuted, fontSize = 12.sp, modifier = Modifier.width(76.dp))
+    Row(
+        Modifier.fillMaxWidth().semantics { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(short, color = ui.text, fontSize = 14.5.sp, modifier = Modifier.width(19.dp))
         GradientSlider(value, track, thumbColor, onChange, onRelease, Modifier.weight(1f))
         Text(
-            valueText, color = ui.text, fontSize = 12.sp,
+            valueText, color = ui.text, fontSize = 14.5.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 1, softWrap = false,
             style = TextStyle(fontFeatureSettings = "tnum"),
-            modifier = Modifier.width(44.dp).padding(start = 6.dp)
+            modifier = Modifier.width(56.dp)
         )
     }
 }

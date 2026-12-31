@@ -10,6 +10,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Looper
 import android.os.SystemClock
 import at.techgaisi.farbwerk.EditorState
 import at.techgaisi.farbwerk.guides.Symmetry
@@ -43,7 +44,7 @@ import kotlin.math.max
  *    letztes Kurvenstück) – beim Absetzen entsteht genau dieses Ende, nichts springt,
  *  - bei harten Spitzen das noch nicht festgeschriebene, vereinigt gezeichnete Stück (saubere Kanten),
  *  - ohne Druck (Finger) die Ende-Verjüngung über die feste Länge,
- *  - die Bewegungsvorhersage (höchstens ein Bild voraus, beim Abheben abgeschaltet, siehe [onPredicted]; bei sehr
+ *  - die Bewegungsvorhersage (höchstens zwei Bilder voraus, beim Abheben abgeschaltet, siehe [onPredicted]; bei sehr
  *    großen/aufwendigen Tupfern ganz aus, siehe [heavyDabs]).
  * Dieser Rest steht in einer eigenen kleinen Vorschau-Ebene ([PreviewLayer]), die die Anzeige über den Puffer legt –
  * beim Absetzen wird das Strichende genauso über den Puffer gelegt ([commitTailOverlay]). Nur bei Symmetrie und
@@ -67,9 +68,7 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
     private val smudger = Smudger(painter)
 
     private var buffer: Bitmap? = null
-    private var gpuStroke: GpuStroke? = null
-    val liveRenderer: String get() = if (gpuStroke != null) "GPU-Vorschau" else "CPU"
-    val workingBytes: Long get() = (buffer?.allocationByteCount?.toLong() ?: 0L) + (gpuStroke?.bytes ?: 0) +
+    val workingBytes: Long get() = (buffer?.allocationByteCount?.toLong() ?: 0L) +
         (edit?.workingBytes ?: 0) + (preview.bitmapOrNull?.allocationByteCount ?: 0) + 8L * 1024 * 1024
     private var bufferCanvas: Canvas? = null
     private var layerCanvas: Canvas? = null
@@ -101,7 +100,7 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
     private val clearPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
     private val restorePaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) }
     /** Alpha-Schwelle: Puffer wird mit diesem Filter in eine Ebene (mit [mergePaint]) gezeichnet. */
-    private val thresholdPaint = Paint()
+    private val thresholdPaint = Paint().apply { isAntiAlias = false } // sonst Nähte an den Puffer-Kacheln
     private var thresholdOn = false
     private var strokeBrush: Brush? = null
 
@@ -193,6 +192,8 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
     private val liveArea = RectF()
     /** Seit der letzten Anzeige veränderter Pufferbereich (für [tiles]). */
     private val changed = RectF()
+    /** Davon noch nicht in [tiles] übertragen (nur für Wege, die direkt auf den Bildschirm zeichnen). */
+    private val unsynced = RectF()
     /** Anzeige-Kacheln des Puffers: nur geänderte Kacheln müssen pro Bild neu zur GPU. */
     private val tiles = BufferTiles()
     private val tailBounds = RectF()
@@ -220,10 +221,7 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
     /** Malen/Radieren: in den Strich-Puffer, plus alle Symmetrie-Kopien. */
     private val drawSink = DabConsumer { x, y, d, asp, ang, a, c, f ->
         val bc = bufferCanvas ?: return@DabConsumer
-        if (gpuStroke?.append(x, y, d, asp, ang, a, c, f) != true) {
-            materializeGpuStroke()
-            painter.draw(bc, x, y, d, asp, ang, a, c, f)
-        }
+        painter.draw(bc, x, y, d, asp, ang, a, c, f)
         addDirty(x, y, d, asp, ang, null)
         for (i in symm.indices) {
             val m = symm[i]
@@ -277,7 +275,9 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
     /** Sichert (Undo) den Bereich, den ein Wisch-Tupfer an ([x], [y]) mit Durchmesser [d] verändern kann. */
     private fun protect(x: Float, y: Float, d: Float) {
         val h = d / 2f
-        edit?.protect(floor(x - h).toInt() - 2, floor(y - h).toInt() - 2, ceil(x + h).toInt() + 2, ceil(y + h).toInt() + 2)
+        tileRect.set(floor(x - h).toInt() - 2, floor(y - h).toInt() - 2, ceil(x + h).toInt() + 2, ceil(y + h).toInt() + 2)
+        edit?.protect(tileRect.left, tileRect.top, tileRect.right, tileRect.bottom)
+        layer?.touchPixels(tileRect)
     }
 
     private val sampler = ColorSampler { x, y ->
@@ -289,7 +289,8 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
     /** Live-Anzeige: Ebene + Strich-Puffer. Der Compositor kümmert sich um Ebenen-Deckkraft/Mischmodus. */
     private val override: (Canvas) -> Unit = { c ->
         val l = layer; val buf = buffer
-        if (l != null && buf != null) {
+        if (l != null && buf != null && !c.isHardwareAccelerated) drawLiveSoftware(c, l, buf)
+        else if (l != null && buf != null) {
             if (liveStale) { liveStale = false; if (active && deferDabs && shape == null) refreshLive(final = false) }
             val document = state.document
             if (document != null) at.techgaisi.farbwerk.render.TiledCompositor.drawLayerPixels(c, document, l)
@@ -305,6 +306,70 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
             }
             if (sel != null) c.restore()
         }
+    }
+
+    /**
+     * Wie [override], aber in eine Anzeigekachel (Software-Zeichenfläche). Läuft auf mehreren Threads gleichzeitig: verändert
+     * keinen gemeinsamen Zustand (der Strich wurde vorher mit [live] auf den neuesten Stand gebracht).
+     */
+    private fun drawLiveSoftware(c: Canvas, l: Layer, buf: Bitmap) {
+        if (liveStale && Looper.myLooper() == Looper.getMainLooper()) refreshIfStale()
+        l.drawPixels(c, plainPaint)
+        val clip = Rect()
+        if (!c.getClipBounds(clip)) return
+        val showBuffer = !dirty.isEmpty && dirty.intersects(clip.left.toFloat(), clip.top.toFloat(), clip.right.toFloat(), clip.bottom.toFloat())
+        val showPreview = preview.visible && previewBounds.intersects(clip.left.toFloat(), clip.top.toFloat(), clip.right.toFloat(), clip.bottom.toFloat())
+        if (!showBuffer && !showPreview) return
+        val save = c.save()
+        state.document?.selection?.path?.let { c.clipPath(it) }
+        if (showPreview || thresholdOn) {
+            c.saveLayer(null, mergePaint)
+            if (thresholdOn) c.saveLayer(null, thresholdPaint)
+            if (showBuffer) c.drawBitmap(buf, 0f, 0f, livePaint)
+            if (showPreview) preview.draw(c, livePaint)
+        } else c.drawBitmap(buf, 0f, 0f, mergePaint)
+        c.restoreToCount(save)
+    }
+
+    private fun refreshIfStale(): Boolean {
+        if (!liveStale) return false
+        liveStale = false
+        if (active && deferDabs && shape == null) refreshLive(final = false)
+        return true
+    }
+
+    /** Sagt dem Compositor, welche Kacheln der laufende Strich seit dem letzten Bild verändert hat. */
+    private val live = object : at.techgaisi.farbwerk.render.LiveTiles {
+        private var revisions = LongArray(0)
+        private var columns = 0
+        private var counter = 0L
+        private val shownPreview = RectF()
+
+        fun reset() { revisions.fill(0L); shownPreview.setEmpty() }
+
+        override fun prepare() {
+            val buf = buffer ?: return
+            val refreshed = refreshIfStale()
+            val t = PixelEdit.TILE
+            columns = (buf.width + t - 1) / t
+            val n = columns * ((buf.height + t - 1) / t)
+            if (revisions.size != n) revisions = LongArray(n)
+            counter++
+            if (!changed.isEmpty) { mark(changed, buf); unsynced.union(changed); changed.setEmpty() }
+            if (refreshed || !preview.visible) { if (!shownPreview.isEmpty) mark(shownPreview, buf); shownPreview.setEmpty() }
+            if (preview.visible && shownPreview.isEmpty) { shownPreview.set(previewBounds); mark(shownPreview, buf) }
+        }
+
+        /** Mit Rand: Der Filterrand der Nachbarkacheln zeigt den Strich ebenfalls. */
+        private fun mark(r: RectF, buf: Bitmap) {
+            val t = PixelEdit.TILE
+            val l = max(0, floor(r.left).toInt() - MARGIN); val tp = max(0, floor(r.top).toInt() - MARGIN)
+            val rr = minOf(buf.width, ceil(r.right).toInt() + MARGIN); val bb = minOf(buf.height, ceil(r.bottom).toInt() + MARGIN)
+            if (l >= rr || tp >= bb) return
+            for (j in tp / t..(bb - 1) / t) for (i in l / t..(rr - 1) / t) revisions[j * columns + i] = counter
+        }
+
+        override fun revision(column: Int, row: Int): Long = revisions.getOrElse(row * columns + column) { 0L }
     }
 
     // ------------------------------------------------------------ ToolInputHandler
@@ -372,9 +437,6 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
             brush[BP.PRESSURE_OPACITY] <= 0f && brush[BP.PRESSURE_FLOW] <= 0f
         ) max(3f * dMax, 48f) else 0f
         overlay = deferDabs && chunkLen <= 0f && symm.isEmpty()
-        if (overlay && doc.activeLayer === l && state.canvasView?.isHardwareAccelerated == true && !painter.unionCapable) {
-            gpuStroke = GpuStroke(doc.width, doc.height)
-        }
         heavyDabs = painter.pixelCost(dMax) > PREDICT_MAX_DAB_COST
         predictionSlow = false
         slowPreviews = 0
@@ -382,11 +444,14 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
 
         when (tool) {
             Tool.SMUDGE -> {
-                val lc = Canvas(l.bitmap)
+                // Die dichte Bitmap bleibt zwischen Wisch-Strichen erhalten – aber nur für die gerade bearbeitete Ebene
+                for (other in doc.layers) if (other !== l) other.compactPixels()
+                val lc = Canvas(l.beginTrackedEdit())
                 doc.selection?.path?.let { lc.clipPath(it) }
                 layerCanvas = lc
                 smudger.pickup = brush[BP.SMUDGE_PICKUP]
                 smudger.alphaLock = l.alphaLock
+                smudger.bands = doc.selection == null
                 smudger.begin(diameter, 1 + symm.size)
                 // Stärke = Deckkraft (Fluss wird beim Wischen auf die Stärke nicht angewandt)
                 renderer.sink = DabConsumer { x, y, d, asp, ang, a, c, f ->
@@ -408,6 +473,8 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
                 }
                 renderer.sink = paintSink
                 l.drawOverride = override
+                live.reset()
+                l.liveTiles = live
             }
         }
         active = true
@@ -451,7 +518,6 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
 
     override fun onStrokeEnd(p: InputPoint) {
         val commitStarted = System.nanoTime()
-        materializeGpuStroke()
         predN = 0
         if (!active) { reset(); return }
         if (shape == null) {
@@ -502,10 +568,7 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
             }
             predN = n
         }
-        if (had || predN > 0) {
-            liveStale = true
-            state.canvasView?.postInvalidateOnAnimation()
-        }
+        if (had || predN > 0) liveStale = true
     }
 
     /**
@@ -752,7 +815,6 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
     }
 
     override fun onHoldStill(p: InputPoint) {
-        materializeGpuStroke()
         if (!active || !state.prefs.quickShapeEnabled) return
         val sh = shape
         if (sh == null) {
@@ -879,7 +941,7 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
                 state.flash(label, EDIT_SHAPE_LABEL) { beginShapeEdit() }
             }
         }
-        l?.compactPixels()
+        if (strokeTool == Tool.SMUDGE) l?.endTrackedEdit() else l?.compactPixels()
         reset()
         state.undo.trimMemory()
     }
@@ -889,9 +951,9 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
      * Pufferbitmap bei jedem Bild neu zur GPU übertragen werden (bei 2×-Leinwänden ~90 MB pro Bild).
      */
     private fun drawBufferLive(c: Canvas, buf: Bitmap) {
-        if (gpuStroke != null && !c.isHardwareAccelerated) materializeGpuStroke()
-        if (gpuStroke == null) tiles.sync(buf, changed)
-        changed.setEmpty()
+        unsynced.union(changed)
+        tiles.sync(buf, unsynced)
+        changed.setEmpty(); unsynced.setEmpty()
         if (preview.visible) {
             // Puffer + Strichende-Vorschau zuerst vereinen, dann gemeinsam (wie beim Einmischen) mit Strichdeckkraft,
             // Mischmodus und ggf. Alpha-Schwelle auftragen
@@ -911,16 +973,7 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
     }
 
     private fun drawCommitted(c: Canvas, paint: Paint) {
-        val gpu = gpuStroke
-        if (gpu != null) gpu.draw(c, painter, dirty, paint) else tiles.draw(c, dirty, paint)
-    }
-
-    private fun materializeGpuStroke() {
-        val gpu = gpuStroke ?: return
-        gpuStroke = null
-        bufferCanvas?.let { gpu.replayInto(it, painter) }
-        changed.union(dirty)
-        gpu.release()
+        tiles.draw(c, dirty, paint)
     }
 
     /** Zeichnet den Strich-Puffer mit Strichdeckkraft/Mischmodus (und ggf. Alpha-Schwelle). */
@@ -945,9 +998,9 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
             }
             return
         }
-        forEachTouchedTile(touched, PixelEdit.TILE) { tr ->
-            l.editPixels(tr) { c -> c.clipRect(dirty); drawBuffer(c, buf) }
-        }
+        val rects = ArrayList<Rect>()
+        forEachTouchedTile(touched, PixelEdit.TILE) { tr -> rects += Rect(tr) }
+        l.editPixelTiles(rects) { c -> c.clipRect(dirty); drawBuffer(c, buf) }
     }
 
     /**
@@ -993,7 +1046,7 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
     }
 
     private fun reset() {
-        gpuStroke?.release(); gpuStroke = null
+        layer?.endTrackedEdit()
         predN = 0
         painter.flush()
         stash.discard()
@@ -1033,6 +1086,7 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
     private fun clearBuffer() {
         val bc = bufferCanvas ?: return
         if (dirty.isEmpty) return
+        changed.union(dirty)
         // Nur berührte Kacheln enthalten etwas (der übrige Puffer ist schon leer)
         forEachTouchedRun(touchedFine, FINE) { tr ->
             bc.drawRect(tr, clearPaint)
@@ -1284,8 +1338,8 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
     private companion object {
         const val EDIT_SHAPE_LABEL = "Form bearbeiten"
         const val MAX_PREDICTED = 32
-        /** Vorhersagehorizont (ms): höchstens ein Bild (120 Hz) voraus. */
-        const val PREDICT_HORIZON_MS = 8L
+        /** Vorhersagehorizont (ms): zwei Bilder bei 120 Hz – etwa die Zeit von der Abtastung bis zur Anzeige. */
+        const val PREDICT_HORIZON_MS = 16L
         /** Abklingen des Druckmaximums pro Eingabepunkt. */
         const val PRESS_DECAY = 0.02f
         /** Druck unter diesem Anteil des jüngsten Maximums = Abheben (keine Vorhersage mehr). */
@@ -1298,19 +1352,21 @@ class BrushEngine(private val state: EditorState) : ToolInputHandler, QuickShape
         const val PREDICT_BUDGET_NS = 2_000_000L
         /** Rand (Dokumentpixel) um die Form eines Tupfers in [dabBounds]. */
         const val DAB_MARGIN = 4f
+        /** Rand (Dokumentpixel), in dem Nachbarkacheln den Strich mit anzeigen (Filterrand der gröbsten üblichen Stufe). */
+        const val MARGIN = 4
         /** Kantenlänge des feinen Kachelrasters für Einmischen/Leeren (Dokumentpixel). */
         const val FINE = 64
     }
 
     /** Gibt Speicher frei (z. B. beim Schließen eines Dokuments). */
     fun release() {
-        gpuStroke?.release(); gpuStroke = null
+        layer?.endTrackedEdit()
         if (editor != null) { clearBuffer(); endShapeEdit() }
         lastShape = null
         buffer?.recycle(); buffer = null; bufferCanvas = null
         stash.release(); junction.release(); jNext.release()
         preview.release()
-        tiles.release(); changed.setEmpty()
+        tiles.release(); changed.setEmpty(); unsynced.setEmpty()
         painter.release()
         smudger.release()
     }
@@ -1342,7 +1398,6 @@ private class PreviewLayer {
     /** Anzahl der Bilder in Folge, in denen die Bitmap deutlich zu groß war. */
     private var oversized = 0
     private val src = Rect()
-    private val dst = RectF()
     private val clearPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
 
     fun begin(r: Rect) {
@@ -1401,9 +1456,8 @@ private class PreviewLayer {
     fun draw(c: Canvas, paint: Paint) {
         val b = bitmap ?: return
         if (!visible) return
-        src.set(0, 0, rect.width(), rect.height())
-        dst.set(rect)
-        c.drawBitmap(b, src, dst, paint)
+        // eigene Rechtecke: wird von mehreren Threads gleichzeitig aufgerufen
+        c.drawBitmap(b, Rect(0, 0, rect.width(), rect.height()), RectF(rect), paint)
     }
 
     /** Legt die Ebene 1:1 (ganzzahlige Lage, ohne Filterung) über [c] (Dokumentkoordinaten). */
@@ -1559,9 +1613,10 @@ private class BufferTiles {
 
     /** Zeichnet alle vorhandenen Kacheln, die [area] berühren, mit [paint] an ihre Dokumentposition. */
     fun draw(c: Canvas, area: RectF, paint: Paint) {
-        if (tiles.isEmpty() || area.isEmpty) return
-        val i0 = max(0, floor(area.left).toInt() / T); val i1 = minOf(nx - 1, ceil(area.right).toInt() / T)
-        val j0 = max(0, floor(area.top).toInt() / T); val j1 = minOf(ny - 1, ceil(area.bottom).toInt() / T)
+        if (tiles.isEmpty() || area.isEmpty || !c.getClipBounds(clip)) return
+        // Nur, was im Clip liegt: Der Compositor zeichnet den Strich zeilenweise je Kachelreihe
+        val i0 = max(0, max(floor(area.left).toInt(), clip.left) / T); val i1 = minOf(nx - 1, minOf(ceil(area.right).toInt(), clip.right) / T)
+        val j0 = max(0, max(floor(area.top).toInt(), clip.top) / T); val j1 = minOf(ny - 1, minOf(ceil(area.bottom).toInt(), clip.bottom) / T)
         for (j in j0..j1) for (i in i0..i1) {
             val b = tiles[j * nx + i] ?: continue
             val cw = minOf(T, w - i * T); val ch = minOf(T, h - j * T)

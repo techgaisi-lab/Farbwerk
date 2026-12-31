@@ -56,16 +56,27 @@ class Layer private constructor(
         get() = pixels.bitmap()
         set(value) { pixels = at.techgaisi.farbwerk.render.PixelTiles(value.width, value.height).also { it.replace(value) } }
     val pixelVersion get() = pixels.version
+    /** Kennung des Pixelstands, auch nach dem Austausch aller Pixel (z. B. „Nach unten zusammenfügen“) eindeutig. */
+    val pixelStand: Any get() = System.identityHashCode(pixels) to pixels.version
     /** Mask proxies share their bitmap with Layer.mask; they must keep that exact writable identity. */
     var keepBitmapIdentity: Boolean = false
     val pixelBytes get() = pixels.storedBytes
+    val reduciblePixelBytes get() = pixels.reducibleBytes
+    internal fun adoptPixels() = pixels.adopt()
     val encodedPixelBytes get() = pixels.encodedBytes
     fun regionVersion(rect: android.graphics.Rect) = pixels.regionVersion(rect)
     fun compactPixels() { if (!keepBitmapIdentity) pixels.compact() }
+    /** Direkt in die dichte Bitmap zeichnen; jeden Bereich vorher mit [touchPixels] melden (siehe PixelTiles). */
+    fun beginTrackedEdit(): Bitmap = if (keepBitmapIdentity) pixels.bitmap() else pixels.beginTracked()
+    fun touchPixels(rect: android.graphics.Rect) = pixels.touch(rect)
+    val isTrackedEdit: Boolean get() = pixels.isTracked
+    fun endTrackedEdit() = pixels.endTracked()
     fun drawPixels(canvas: Canvas, paint: android.graphics.Paint) = pixels.draw(canvas, paint)
     fun pixelRegion(rect: android.graphics.Rect): Bitmap = pixels.region(rect)
     fun samplePixel(x: Int, y: Int) = pixels.sample(x, y)
     fun editPixels(rect: android.graphics.Rect, operation: (Canvas) -> Unit) = pixels.edit(rect, operation)
+    /** Wie [editPixels] für viele Kachel-Rechtecke; [operation] läuft auf mehreren Threads gleichzeitig. */
+    fun editPixelTiles(rects: List<android.graphics.Rect>, operation: (Canvas) -> Unit) = pixels.editTiles(rects, operation)
     fun putPixels(bitmap: Bitmap, rect: android.graphics.Rect) = pixels.put(bitmap, rect)
     fun snapshotPixels() = pixels.snapshot()
     fun snapshotRegion(rect: android.graphics.Rect) = pixels.snapshotRegion(rect)
@@ -107,6 +118,10 @@ class Layer private constructor(
      * (z. B. schwebender Inhalt beim Transformieren). Das Canvas ist bereits in Dokument-Koordinaten.
      */
     var drawOverride: ((Canvas) -> Unit)? = null
+        set(v) { field = v; if (v == null) liveTiles = null }
+
+    /** Zu [drawOverride]: welche Kacheln sich gerade vom gespeicherten Inhalt unterscheiden (null = unbekannt). */
+    internal var liveTiles: at.techgaisi.farbwerk.render.LiveTiles? = null
 
     val width get() = pixels.width
     val height get() = pixels.height

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -160,69 +161,78 @@ fun BrushStudio(state: EditorState, source: Brush, isNew: Boolean, onClose: () -
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Column(Modifier.fillMaxSize().background(Color(0xFF1E1E20)).systemBarsPadding()) {
-            // ---- Kopfzeile
-            Row(
-                Modifier.fillMaxWidth().height(50.dp).background(Color(0xE6141416)).padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HeaderButton("Abbrechen", ui.text) { onClose() }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Pinsel-Studio", color = ui.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    @Suppress("UNUSED_VARIABLE") val r = rev
-                    Text(work.name + if (source.builtIn) " · mitgeliefert" else "", color = ui.textMuted, fontSize = 12.sp, maxLines = 1)
+        Row(Modifier.fillMaxSize().background(StudioColors.list).systemBarsPadding()) {
+            // ---- Links: Titel, Strichprobe und Attribut-Gruppen
+            Column(Modifier.width(257.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+                Text("Einstellungen", color = ui.text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 12.dp, top = 26.dp, bottom = 10.dp))
+                @Suppress("UNUSED_VARIABLE") val r = rev
+                StrokeSample(work, rev)
+                Text(work.name, color = StudioColors.label, fontSize = 13.sp, maxLines = 1,
+                    modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 12.dp))
+                for (g in BrushGroup.entries) {
+                    val sel = g == group
+                    Row(
+                        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(7.dp))
+                            .background(if (sel) ui.accent else Color.Transparent)
+                            .clickable { group = g }.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(groupIcon(g), null, tint = if (sel) Color.White else Color(0xFFB4B4B4), modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(17.dp))
+                        Text(g.label, color = if (sel) Color.White else StudioColors.label, fontSize = 15.sp, maxLines = 1)
+                    }
                 }
-                HeaderButton("Fertig", ui.accent, bold = true) { done() }
+                Spacer(Modifier.height(16.dp))
             }
 
-            Row(Modifier.fillMaxSize()) {
-                // ---- Attribute
-                Column(
-                    Modifier.width(210.dp).fillMaxHeight().background(Color(0xFF242427))
-                        .verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-                ) {
-                    for (g in BrushGroup.entries) {
-                        val sel = g == group
-                        val bg by animateColorAsState(if (sel) ui.selectedRow else Color.Transparent, tween(120), label = "grp")
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(10.dp))
-                                .background(bg).clickable { group = g }.padding(horizontal = 10.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(groupIcon(g), null, tint = if (sel) Color.White else ui.textMuted, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(g.label, color = if (sel) Color.White else ui.text, fontSize = 14.sp,
-                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
-                        }
-                    }
+            // ---- Mitte: Einstellungen der Gruppe
+            AnimatedContent(
+                group, transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(80)) },
+                modifier = Modifier.weight(427f).fillMaxHeight().background(StudioColors.settings), label = "group",
+            ) { g ->
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 10.dp)) {
+                    @Suppress("UNUSED_VARIABLE") val r = rev
+                    // Ohne eigene Abschnittsüberschrift am Anfang steht der Gruppenname als Titel
+                    if (BP.entries.firstOrNull { it.group == g }?.section == null) SectionHeader(g.label)
+                    GroupContent(state, g, work, source, isNew) { rev++ }
+                    Spacer(Modifier.height(40.dp))
                 }
+            }
 
-                // ---- Einstellungen
-                AnimatedContent(
-                    group, transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(80)) },
-                    modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF2A2A2E)), label = "group",
-                ) { g ->
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp)) {
-                        @Suppress("UNUSED_VARIABLE") val r = rev
-                        Text(g.label, color = ui.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                        GroupContent(state, g, work, source, isNew) { rev++ }
-                        Spacer(Modifier.height(40.dp))
-                    }
+            // ---- Rechts: Zeichenfläche mit „Abbrechen“ und „Fertig“
+            Box(Modifier.weight(683f).fillMaxHeight().background(StudioColors.pad)) {
+                TestPad(state, work, source, rev, { rev++ }, Modifier.fillMaxSize())
+                Row(Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Abbrechen", color = StudioColors.label, fontSize = 17.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClose).padding(horizontal = 12.dp, vertical = 7.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text("Fertig", color = Color(0xFF1C1C1C), fontSize = 17.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(StudioColors.done).clickable { done() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp))
                 }
-
-                // ---- Zeichenfläche
-                TestPad(state, work, source, rev, { rev++ }, Modifier.weight(1.1f).fillMaxHeight().padding(12.dp))
             }
         }
     }
 }
 
+/** Strichprobe des bearbeiteten Pinsels in der linken Spalte (im Hintergrund gerendert). */
 @Composable
-private fun HeaderButton(label: String, color: Color, bold: Boolean = false, onClick: () -> Unit) {
-    Text(
-        label, color = color, fontSize = 16.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
-    )
+private fun StrokeSample(work: Brush, rev: Int) {
+    val sample by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, rev) {
+        kotlinx.coroutines.delay(60)   // beim Ziehen eines Reglers nicht jeden Zwischenwert rendern
+        val b = work.workingCopy()
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val pad = BrushPad(640, 144)
+            try {
+                pad.sampleStroke(b, 58f, android.graphics.Color.WHITE, usePreviewSettings = true)
+                pad.base.copy(Bitmap.Config.ARGB_8888, false).asImageBitmap()
+            } finally { pad.release() }
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 6.dp)) {
+        sample?.let { Image(it, null, Modifier.fillMaxSize()) }
+    }
 }
 
 /** Inhalt einer Gruppe: Parameter mit Abschnitten und Sonder-Widgets. */
@@ -233,7 +243,7 @@ private fun GroupContent(state: EditorState, g: BrushGroup, work: Brush, source:
     var i = 0
     while (i < params.size) {
         val p = params[i]
-        p.section?.let { SectionHeader(it) }
+        if (p != BP.SHAPE_KIND && p != BP.GRAIN_KIND) p.section?.let { SectionHeader(it) }
         // Sonder-Widgets am Abschnittsanfang
         when (p) {
             BP.PRESSURE_SIZE -> { PressureCurveEditor(work, onChange); Spacer(Modifier.height(8.dp)) }
@@ -281,26 +291,27 @@ private fun SourceCard(state: EditorState, work: Brush, grain: Boolean, onChange
     val thumb = remember(img, idx) {
         (img?.let { BrushImages.thumbnail(it) } ?: if (grain && idx == 0) null else BrushTextures.thumbnail(grain, idx))?.asImageBitmap()
     }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF34343A)).clickable { editor = true }.padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(72.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
-            if (thumb != null) Image(thumb, null, Modifier.size(68.dp), colorFilter = ColorFilter.tint(Color.White))
-            else Text("–", color = ui.textMuted, fontSize = 20.sp)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(if (grain) "Körnungsquelle" else "Formquelle", color = ui.text, fontSize = 15.sp)
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (grain) "Körnungsquelle" else "Formquelle", color = ui.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(
                 when {
                     img != null -> "Eigenes Bild"
                     grain -> GrainKind.entries[idx].label
                     else -> ShapeKind.entries[idx].label
-                }, color = ui.textMuted, fontSize = 13.sp,
+                }, color = StudioColors.label, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 10.dp),
             )
+            Text("Bearbeiten", color = StudioColors.label, fontSize = 15.sp,
+                modifier = Modifier.clip(CircleShape).background(Color(0xFF333333)).clickable { editor = true }
+                    .padding(horizontal = 18.dp, vertical = 4.dp))
         }
-        Text("Bearbeiten", color = ui.accent, fontSize = 14.sp)
+        Box(
+            Modifier.fillMaxWidth().widthIn(max = 387.dp).aspectRatio(1f).background(StudioColors.list).clickable { editor = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (thumb != null) Image(thumb, null, Modifier.fillMaxSize().padding(16.dp), colorFilter = ColorFilter.tint(Color.White))
+            else Text("Keine", color = StudioColors.label, fontSize = 16.sp)
+        }
     }
     if (editor) SourceEditor(state, work, grain, onDismiss = { editor = false }, onChange = onChange)
 }
@@ -571,11 +582,12 @@ private fun TestPad(state: EditorState, work: Brush, source: Brush, rev: Int, on
     var sampleKey by remember { mutableIntStateOf(0) }
     var testSize by remember { mutableFloatStateOf(state.currentToolSettings.size.coerceAtLeast(0.15f)) }
     var testOpacity by remember { mutableFloatStateOf(state.currentToolSettings.opacity) }
-    var color by remember { mutableIntStateOf(state.color) }
+    // Weiß auf dunkler Fläche ist die Grundeinstellung; andere Farben über das Menü „Zeichenfläche“
+    var color by remember { mutableIntStateOf(android.graphics.Color.WHITE) }
     var menu by remember { mutableStateOf(false) }
     var confirmResetAll by remember { mutableStateOf(false) }
     val light = android.graphics.Color.luminance(color) > 0.6f
-    val bg = if (light) Color(0xFF3A3A40) else Color(0xFFF7F6F2)
+    val bg = if (light) StudioColors.pad else Color(0xFFF7F6F2)
 
     fun diameter(): Float {
         val minS = work[BP.MIN_SIZE]; val maxS = max(work[BP.MAX_SIZE], minS)
@@ -596,7 +608,7 @@ private fun TestPad(state: EditorState, work: Brush, source: Brush, rev: Int, on
 
     Column(modifier) {
         Box(
-            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg)
+            Modifier.weight(1f).fillMaxWidth().background(bg)
                 .onSizeChanged { sz: IntSize ->
                     if (sz.width > 0 && sz.height > 0 && (pad?.width != sz.width || pad?.height != sz.height)) {
                         pad?.release()
@@ -667,10 +679,14 @@ private fun TestPad(state: EditorState, work: Brush, source: Brush, rev: Int, on
                 pad?.let { p -> drawIntoCanvas { c -> p.draw(c.nativeCanvas) } }
             }
             // Zeichenflächen-Einstellungen
-            Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x99202024)).clickable { menu = true },
-                    contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Settings, "Zeichenflächen-Einstellungen", tint = Color.White, modifier = Modifier.size(20.dp))
+            Box(Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 34.dp)) {
+                Row(
+                    Modifier.height(34.dp).clip(CircleShape).background(Color(0xFF1C1C1C)).clickable { menu = true }.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.Edit, null, tint = Color(0xFFB4B4B4), modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Zeichenfläche", color = Color(0xFFB4B4B4), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = ui.panelElevated) {
                     Column(Modifier.width(280.dp).padding(horizontal = 4.dp)) {
@@ -697,12 +713,6 @@ private fun TestPad(state: EditorState, work: Brush, source: Brush, rev: Int, on
                 Text("Hier ausprobieren", color = if (light) Color(0x99FFFFFF) else Color(0x66000000), fontSize = 12.sp,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
             }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Größe", color = ui.textMuted, fontSize = 12.sp, modifier = Modifier.width(64.dp))
-            Box(Modifier.weight(1f)) { StudioSlider(testSize, 0f..1f) { testSize = it } }
-            Text("${(testSize * 100).roundToInt()} %", color = ui.textMuted, fontSize = 12.sp, modifier = Modifier.width(44.dp))
         }
     }
     if (confirmResetAll) {

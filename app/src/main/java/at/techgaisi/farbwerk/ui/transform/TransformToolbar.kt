@@ -1,7 +1,7 @@
 package at.techgaisi.farbwerk.ui.transform
 
+import at.techgaisi.farbwerk.ui.selection.ModeOptionsBar
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -55,9 +53,7 @@ import at.techgaisi.farbwerk.transform.TransformMode
 import at.techgaisi.farbwerk.transform.TransformNumericInput
 import at.techgaisi.farbwerk.transform.TransformNumericKind
 import at.techgaisi.farbwerk.ui.selection.BarButton
-import at.techgaisi.farbwerk.ui.selection.BarDivider
 import at.techgaisi.farbwerk.ui.selection.BarPopover
-import at.techgaisi.farbwerk.ui.selection.FloatingBar
 import at.techgaisi.farbwerk.ui.selection.ModeTab
 import at.techgaisi.farbwerk.ui.selection.barAnchor
 import at.techgaisi.farbwerk.ui.theme.LocalUi
@@ -68,8 +64,8 @@ private const val KEY_SNAP = "snap"
 private const val KEY_INTERP = "interp"
 
 /**
- * Transform-Werkzeugleiste unten (nur wenn tool == TRANSFORM), Reihenfolge wie im Vorbild:
- * Einrasten · Freiform · Gleichmäßig · Verzerren · Verkrümmen | Spiegeln H/V · 45° · An Bildschirm anpassen ·
+ * Transform-Werkzeugleiste unten (nur wenn tool == TRANSFORM), Aufbau wie im Vorbild: oben
+ * Freiform · Gleichmäßig · Verzerren · Verkrümmen, darunter Einrasten · Spiegeln H/V · 45° · An Bildschirm anpassen ·
  * Interpolation · Zurücksetzen. Darüber Popover (Einrasten, Interpolation) bzw. das Zahlenfeld nach dem
  * Antippen eines Punkts.
  */
@@ -98,38 +94,32 @@ fun TransformToolbar(state: EditorState, modifier: Modifier = Modifier) {
             Text("${tool.layerCount} Ebenen", color = LocalUi.current.textMuted, fontSize = 12.sp,
                 modifier = Modifier.padding(bottom = 6.dp))
         }
-        FloatingBar(Modifier.widthIn(max = maxW)) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        ModeOptionsBar(maxW, modes = { m ->
+                ModeTab("Freiform", tool.mode == TransformMode.FREEFORM, modifier = m) { tool.changeMode(TransformMode.FREEFORM) }
+                ModeTab("Gleichmäßig", tool.mode == TransformMode.UNIFORM, modifier = m) { tool.changeMode(TransformMode.UNIFORM) }
+                ModeTab("Verzerren", tool.mode == TransformMode.DISTORT, modifier = m) { tool.changeMode(TransformMode.DISTORT) }
+                ModeTab("Verkrümmen", tool.mode == TransformMode.WARP, modifier = m) { tool.changeMode(TransformMode.WARP) }
+        }, options = { m ->
                 BarButton(
                     Icons.Outlined.Straighten, "Einrasten",
                     active = snapOpen || tool.magnetic || tool.snapping,
-                    modifier = Modifier.barAnchor(anchors, KEY_SNAP),
+                    modifier = m.barAnchor(anchors, KEY_SNAP),
                 ) {
                     snapOpen = !snapOpen; interpOpen = false; tool.dismissNumericInput()
                 }
-                ModeTab("Freiform", tool.mode == TransformMode.FREEFORM) { tool.changeMode(TransformMode.FREEFORM) }
-                ModeTab("Gleichmäßig", tool.mode == TransformMode.UNIFORM) { tool.changeMode(TransformMode.UNIFORM) }
-                ModeTab("Verzerren", tool.mode == TransformMode.DISTORT) { tool.changeMode(TransformMode.DISTORT) }
-                ModeTab("Verkrümmen", tool.mode == TransformMode.WARP) { tool.changeMode(TransformMode.WARP) }
-                BarDivider()
-                BarButton(Icons.Outlined.Flip, "Horizontal\nspiegeln", enabled = enabled) { tool.flipHorizontal() }
-                BarButton(Icons.Outlined.Flip, "Vertikal\nspiegeln", enabled = enabled,
+                BarButton(Icons.Outlined.Flip, "Horizontal\nspiegeln", enabled = enabled, modifier = m) { tool.flipHorizontal() }
+                BarButton(Icons.Outlined.Flip, "Vertikal\nspiegeln", enabled = enabled, modifier = m,
                     iconRotation = 90f) { tool.flipVertical() }
-                BarButton(Icons.Outlined.RotateRight, "45° drehen", enabled = enabled) { tool.rotate45() }
-                BarButton(Icons.Outlined.FitScreen, "An Bildschirm\nanpassen", enabled = enabled) { tool.fitToCanvas() }
+                BarButton(Icons.Outlined.RotateRight, "45° drehen", enabled = enabled, modifier = m) { tool.rotate45() }
+                BarButton(Icons.Outlined.FitScreen, "An Bildschirm\nanpassen", enabled = enabled, modifier = m) { tool.fitToCanvas() }
                 BarButton(
                     Icons.Outlined.Grain, "Interpolation", active = interpOpen,
-                    modifier = Modifier.barAnchor(anchors, KEY_INTERP),
+                    modifier = m.barAnchor(anchors, KEY_INTERP),
                 ) {
                     interpOpen = !interpOpen; snapOpen = false; tool.dismissNumericInput()
                 }
-                BarButton(Icons.Outlined.RestartAlt, "Zurücksetzen", enabled = enabled) { tool.reset() }
-            }
-        }
+                BarButton(Icons.Outlined.RestartAlt, "Zurücksetzen", enabled = enabled, modifier = m) { tool.reset() }
+        })
     }
 }
 

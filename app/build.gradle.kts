@@ -12,8 +12,8 @@ android {
         applicationId = "at.techgaisi.farbwerk"
         minSdk = 29
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.0.0"
+        versionCode = 27
+        versionName = "2.0.0"
     }
 
     buildTypes {
@@ -32,6 +32,8 @@ android {
     buildFeatures {
         compose = true
     }
+    // Compose-Ressourcen für die gerenderten Screens (ScreensTest)
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
 tasks.withType<Test>().configureEach {
@@ -60,4 +62,6 @@ dependencies {
     implementation("androidx.input:input-motionprediction:1.0.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 }

@@ -1,5 +1,7 @@
 package at.techgaisi.farbwerk.ui.gallery
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -329,7 +331,8 @@ fun GalleryScreen(state: EditorState) {
                     }
                     // Dünnes „+“: Anker des Popovers „Neue Leinwand“
                     Box(
-                        Modifier.padding(start = 6.dp).size(44.dp).clip(CircleShape).clickable { showNew = true },
+                        Modifier.padding(start = 6.dp).size(44.dp).clip(CircleShape)
+                            .semantics { contentDescription = "Neue Leinwand" }.clickable { showNew = true },
                         contentAlignment = Alignment.Center
                     ) {
                         ThinPlus(26.dp)

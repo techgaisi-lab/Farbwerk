@@ -117,7 +117,7 @@ private fun HintPill(c: HintContent) {
     ) {
         Spacer(Modifier.width(16.dp))
         Text(
-            c.text + (c.percent?.let { "  ${(it * 100).roundToInt()} %" } ?: ""),
+            c.text + (c.percent?.takeIf { c.text.none(Char::isDigit) }?.let { "  ${(it * 100).roundToInt()} %" } ?: ""),
             color = ui.onAccent,
             fontSize = UiMetrics.pillTextSize,
             fontWeight = FontWeight.Medium,

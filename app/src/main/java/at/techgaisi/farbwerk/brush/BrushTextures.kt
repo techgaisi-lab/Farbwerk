@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -149,57 +150,53 @@ internal object Noise {
 
 /**
  * Erzeugt und cacht Formen (ALPHA_8, [SHAPE_SIZE]²) und Körnungen (ALPHA_8, [GRAIN_SIZE]², kachelbar).
- * Thread-sicher (Vorschauen werden im Hintergrund gerendert).
+ * Thread-sicher (Vorschauen werden im Hintergrund gerendert). Gesperrt wird nur je Textur: Solange der Hintergrund Texturen für
+ * andere Pinsel berechnet, darf ein beginnender Strich nicht warten.
  */
 object BrushTextures {
     const val SHAPE_SIZE = 256
     const val GRAIN_SIZE = 256
+    private const val MAX_GRAINS = 48
 
-    private val shapes = arrayOfNulls<Bitmap>(ShapeKind.entries.size)
-    private val grains = HashMap<Int, Bitmap>()
-    private val thumbs = HashMap<String, Bitmap>()
+    private val shapes = Array(ShapeKind.entries.size) { i -> lazy { toAlpha8(generateShape(ShapeKind.entries[i]), SHAPE_SIZE) } }
+    private val grains = ConcurrentHashMap<Int, Lazy<Bitmap>>()
+    private val thumbs = ConcurrentHashMap<String, Lazy<Bitmap>>()
 
-    @Synchronized
-    fun shape(index: Int): Bitmap {
-        val i = index.coerceIn(0, ShapeKind.entries.size - 1)
-        shapes[i]?.let { return it }
-        val b = toAlpha8(generateShape(ShapeKind.entries[i]), SHAPE_SIZE)
-        shapes[i] = b
-        return b
-    }
+    fun shape(index: Int): Bitmap = shapes[index.coerceIn(0, shapes.size - 1)].value
 
     /** Körnung mit eingerechneter Tiefe (Alpha = 1 − Tiefe·(1 − g)). null = keine Körnung. */
-    @Synchronized
     fun grain(index: Int, depth: Float, invert: Boolean): Bitmap? {
         if (index <= 0 || index >= GrainKind.entries.size || depth <= 0.001f) return null
         val dq = (depth.coerceIn(0f, 1f) * 50).toInt()
         val key = index * 1000 + dq * 2 + (if (invert) 1 else 0)
-        grains[key]?.let { return it }
-        val base = generateGrain(GrainKind.entries[index])
-        val d = dq / 50f
-        for (k in base.indices) {
-            val g = if (invert) 1f - base[k] else base[k]
-            base[k] = 1f - d * (1f - g)
+        grains[key]?.let { return it.value }
+        if (grains.size >= MAX_GRAINS) grains.clear()
+        val fresh = lazy {
+            val base = generateGrain(GrainKind.entries[index])
+            val d = dq / 50f
+            for (k in base.indices) {
+                val g = if (invert) 1f - base[k] else base[k]
+                base[k] = 1f - d * (1f - g)
+            }
+            toAlpha8(base, GRAIN_SIZE)
         }
-        val b = toAlpha8(base, GRAIN_SIZE)
-        if (grains.size > 24) grains.clear()
-        grains[key] = b
-        return b
+        return (grains.putIfAbsent(key, fresh) ?: fresh).value
     }
 
     /** Weiße ARGB-Vorschau einer Form oder Körnung für die Oberfläche. */
-    @Synchronized
     fun thumbnail(grain: Boolean, index: Int, size: Int = 96): Bitmap {
         val key = "${if (grain) "g" else "s"}$index@$size"
-        thumbs[key]?.let { return it }
-        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val src = if (grain) grain(index, 1f, false) else shape(index)
-        if (src != null) {
-            val p = Paint(Paint.FILTER_BITMAP_FLAG).apply { color = android.graphics.Color.WHITE }
-            Canvas(out).drawBitmap(src, null, android.graphics.Rect(0, 0, size, size), p)
+        thumbs[key]?.let { return it.value }
+        val fresh = lazy {
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val src = if (grain) grain(index, 1f, false) else shape(index)
+            if (src != null) {
+                val p = Paint(Paint.FILTER_BITMAP_FLAG).apply { color = android.graphics.Color.WHITE }
+                Canvas(out).drawBitmap(src, null, android.graphics.Rect(0, 0, size, size), p)
+            }
+            out
         }
-        thumbs[key] = out
-        return out
+        return (thumbs.putIfAbsent(key, fresh) ?: fresh).value
     }
 
     private fun toAlpha8(a: FloatArray, n: Int): Bitmap {

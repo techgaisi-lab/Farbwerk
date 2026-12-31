@@ -73,9 +73,9 @@ data class UiColors(
     /** Sperren-Schaltfläche. */
     val neutralButton: Color = Color(0xFF5A5A5E),
     /** Daumen der Seitenleisten-Regler (Rechteck 20 × 11 dp, #CFCFCF). */
-    val sliderThumb: Color = Color(0xFFCFCFCF),
+    val sliderThumb: Color = Color(0xFFA5A5A5),
     /** Rille der Seitenleisten-Regler (#1A1A1A). */
-    val sliderTrack: Color = Color(0xFF1A1A1A),
+    val sliderTrack: Color = Color(0xFF656565),
     /** Schatten der Popovers (Schwarz @ 45 %). */
     val shadow: Color = Color(0x73000000),
     /** Text auf Akzentflächen. */
@@ -83,7 +83,7 @@ data class UiColors(
 
     // ---------------- Ergänzte Spec-Tokens (§0) ----------------
     /** `panelInset` (#3A3A3C): gruppierte Listen-Container, Set-Kacheln, Badges. */
-    val panelInset: Color = Color(0xFF3A3A3C),
+    val panelInset: Color = Color(0xFF404040),
     /** `rowPressed` (#48484A): Gedrückt-Zustand von Zeilen. */
     val rowPressed: Color = Color(0xFF48484A),
     /** `separator` (Weiß @ 8 %): Haarlinien 0,5 dp zwischen Zeilen. */
@@ -97,11 +97,17 @@ data class UiColors(
     /** `galleryBg`: Galerie-Hintergrund. */
     val galleryBg: Color = Color(0xFF0A0A0A),
     /** Hintergrund der Seitenleiste (#2C2C2E). */
-    val sidebar: Color = Color(0xFF2C2C2E),
+    val sidebar: Color = Color(0xF5232122),
+    /** Dunkle Kreisscheibe hinter den linken Leistensymbolen (#141414). */
+    val topCircle: Color = Color(0xFF141414),
+    /** Symbole und „Galerie“ links in der Leiste (etwas dunkler als rechts). */
+    val topLeft: Color = Color(0xFFAAAAAA),
+    /** Helle Kante der Seitenleisten-Rillen. */
+    val grooveEdge: Color = Color(0xFF8C8C8C),
     /** Kontur des Modifizierer-Quadrats (Weiß @ 70 %). */
-    val modifierStroke: Color = Color(0xB3FFFFFF),
+    val modifierStroke: Color = Color(0xFF969696),
     /** Toggle aus (#5A5A5E). */
-    val toggleOff: Color = Color(0xFF5A5A5E),
+    val toggleOff: Color = Color(0x30FFFFFF),
     /** Greifleiste schwebender Fenster (Weiß @ 30 %). */
     val grabber: Color = Color(0x4DFFFFFF),
     /** Schließen-Kreis schwebender Fenster (Weiß @ 20 %). */
@@ -109,16 +115,16 @@ data class UiColors(
 )
 
 val DarkUi = UiColors(
-    bar = Color(0xEB1C1C1E),
-    panel = Color(0xF52A2A2C),
-    panelElevated = Color(0xFF3A3A3C),
+    bar = Color(0xF52A2A2A),
+    panel = Color(0xF52F2F2F),
+    panelElevated = Color(0xFF404040),
     divider = Color(0x14FFFFFF),
-    icon = Color(0xD9FFFFFF),
+    icon = Color(0xFFC3C3C3),
     iconMuted = Color(0x4DFFFFFF),
-    accent = Color(0xFF0A84FF),
-    text = Color(0xFFFFFFFF),
+    accent = Color(0xFF3174F6),
+    text = Color(0xFFC8C8C8),
     textMuted = Color(0x8CFFFFFF),
-    selectedRow = Color(0xFF0A84FF),
+    selectedRow = Color(0xFF3174F6),
 )
 
 /** Helle Oberfläche (Einstellung „Helle Oberfläche“): gleiche Struktur, invertierte Helligkeiten. */
@@ -149,6 +155,9 @@ val LightUi = UiColors(
     layerSelectedSecondary = Color(0xFFBFD5FA),
     galleryBg = Color(0xFFF2F2F4),
     sidebar = Color(0xFFE4E4E8),
+    topCircle = Color(0xFFDADADF),
+    topLeft = Color(0xFF3A3A3E),
+    grooveEdge = Color(0xFFA8A8AE),
     modifierStroke = Color(0xB31C1C1E),
     toggleOff = Color(0xFFC7C7CC),
     grabber = Color(0x4D000000),
@@ -167,78 +176,84 @@ object UiMetrics {
     /** Symbolgröße links (Aktionen, Anpassungen, Auswahl, Transformieren). */
     val topIconSize = 22.dp
     /** Trefferfläche/Abstand Mitte-zu-Mitte links. */
-    val topIconHit = 36.dp
+    val topIconHit = 58.dp
     /** Symbolgröße rechts (Malen, Wischen, Radieren, Ebenen). */
-    val topRightIconSize = 24.dp
+    val topRightIconSize = 29.dp
     /** Abstand Mitte-zu-Mitte rechts. */
-    val topRightIconPitch = 44.dp
+    val topRightIconPitch = 70.dp
     /** Lücke zwischen den Trefferflächen (Schrittweite ergibt sich aus Trefferfläche). */
     val topIconGap = 0.dp
     /** Linker Rand bis „Galerie“. */
-    val topBarSidePadding = 12.dp
+    val topBarSidePadding = 41.dp
     /** Rechter Rand bis zum Farbkreis. */
-    val topBarEndPadding = 14.dp
+    val topBarEndPadding = 48.dp
     /** Abstand Textende „Galerie“ → linke Kante des ersten Symbols. */
     val galleryToFirstIcon = 20.dp
-    val galleryText = 15.sp
+    /** Mitte des ersten linken Symbols vom linken Rand. */
+    val topFirstIconCenter = 134.dp
+    /** Abstand der Pinselbibliothek zum unteren Bildschirmrand. */
+    val brushPanelBottom = 21.dp
+    /** Luft zwischen Daumen und Rillenende. */
+    val sidebarThumbInset = 4.dp
+    val galleryText = 17.sp
     /** Blaue Kreisscheibe hinter aktivem linken Symbol. */
-    val topActiveCircle = 30.dp
+    val topActiveCircle = 32.dp
     val colorDot = 28.dp
-    val colorDotBorder = 1.5.dp
+    val colorDotBorder = 0.5.dp
     /** Strichstärke der Leisten-Symbole. */
     val iconStroke = 1.8.dp
 
     // ---- Popover (§3)
-    val popoverRadius = 13.dp
+    val popoverRadius = 32.dp
     /** Abstand Leistenunterkante → Oberkante der Karte. */
-    val popoverGap = 6.dp
-    val popoverArrowW = 18.dp
-    val popoverArrowH = 9.dp
+    val popoverGap = 11.dp
+    val popoverArrowW = 26.dp
+    val popoverArrowH = 12.5.dp
     /** Mindestabstand zum Bildschirmrand. */
     val popoverMargin = 8.dp
     /** Weichzeichnung des Panel-Schattens (0 8dp 24dp Schwarz @ 45 %). */
     val popoverShadow = 24.dp
     val popoverShadowOffsetY = 8.dp
     const val popoverMaxHeightFraction = 0.82f
-    val popoverTitleRow = 52.dp
+    val popoverTitleRow = 56.dp
     val popoverTitleStart = 20.dp
-    val popoverTitleTop = 16.dp
-    val popoverTitleSize = 22.sp
-    val popoverPlusSize = 22.dp
-    val popoverPlusEnd = 18.dp
+    val popoverTitleTop = 17.dp
+    val popoverTitleSize = 24.sp
+    val popoverPlusSize = 24.dp
+    val popoverPlusEnd = 20.dp
 
     // ---- Popover-Breiten (§3)
-    val brushPanelMin = 400.dp
-    val brushPanelMax = 470.dp
-    val layersPanel = 300.dp
-    val actionsPanel = 320.dp
+    val brushPanelMin = 440.dp
+    val brushPanelMax = 440.dp
+    val layersPanel = 320.dp
+    val actionsPanel = 386.dp
     val colorsPanel = 320.dp
-    val adjustPanel = 280.dp
+    val adjustPanel = 320.dp
 
     // ---- Seitenleiste (§2)
-    val sidebarWidth = 34.dp
+    val sidebarWidth = 51.dp
     /** Abstand zum Bildschirmrand (bündig). */
     val sidebarEdge = 0.dp
-    val sidebarCorner = 7.dp
+    val sidebarCorner = 16.dp
     /** Rillenhöhe (Spec 120 dp; auf kleinen Bildschirmen bis [sidebarSliderMin] verkürzt). */
-    val sidebarSlider = 120.dp
+    val sidebarSlider = 170.dp
     val sidebarSliderMin = 72.dp
-    val sidebarGrooveWidth = 12.dp
-    val sidebarGrooveRadius = 6.dp
-    val sidebarThumbW = 20.dp
-    val sidebarThumbH = 11.dp
-    val sidebarThumbRadius = 3.dp
-    val sidebarPadTop = 12.dp
-    val sidebarPadBottom = 10.dp
-    val sidebarGapModifier = 16.dp
-    val sidebarGapUndo = 18.dp
-    val sidebarGapRedo = 10.dp
+    val sidebarGrooveWidth = 40.dp
+    val sidebarGrooveRadius = 11.dp
+    val sidebarThumbW = 32.5.dp
+    val sidebarThumbH = 18.dp
+    val sidebarThumbRadius = 9.dp
+    val sidebarPadTop = 6.dp
+    val sidebarPadBottom = 15.dp
+    val sidebarGapModifier = 25.dp
+    val sidebarGapUndo = 25.dp
+    val sidebarGapRedo = 21.dp
     /** Vertikale Lage der Leistenmitte (Anteil der Bildschirmhöhe). */
-    const val sidebarCenterFraction = 0.45f
-    val modifierSize = 13.dp
-    val modifierRadius = 2.5.dp
-    val modifierStroke = 1.2.dp
-    val undoIcon = 18.dp
+    const val sidebarCenterFraction = 0.53f
+    val modifierSize = 22.5.dp
+    val modifierRadius = 5.5.dp
+    val modifierStroke = 2.4.dp
+    val undoIcon = 20.dp
     val undoButton = 26.dp
     val bubbleSize = 90.dp
     val bubbleRadius = 10.dp
@@ -252,7 +267,7 @@ object UiMetrics {
     val hairline = 0.5.dp
 
     // ---- Typografie
-    val titleSize = 22.sp
+    val titleSize = 24.sp
     val listSize = 15.sp
     val captionSize = 12.5.sp
     val pillTextSize = 13.5.sp
@@ -261,9 +276,9 @@ object UiMetrics {
     val canvasFitMargin = 40.dp
 
     // ---- QuickMenu
-    val quickMenuDiameter = 248.dp
-    val quickMenuButton = 64.dp
-    val quickMenuCenter = 56.dp
+    val quickMenuDiameter = 300.dp
+    val quickMenuButton = 82.dp
+    val quickMenuCenter = 66.dp
 }
 
 /** Animations-Vorgaben (UI_SPEC §3, §11). */
@@ -321,7 +336,7 @@ val AppFont = androidx.compose.ui.text.font.FontFamily(
 
 /** Alle Material-Textstile auf die App-Schrift umstellen (gilt auch für Text ohne eigenen Stil). */
 val AppTypography: androidx.compose.material3.Typography = androidx.compose.material3.Typography().let { t ->
-    fun androidx.compose.ui.text.TextStyle.f() = copy(fontFamily = AppFont)
+    fun androidx.compose.ui.text.TextStyle.f() = copy(fontFamily = AppFont, letterSpacing = 0.sp)
     t.copy(
         displayLarge = t.displayLarge.f(), displayMedium = t.displayMedium.f(), displaySmall = t.displaySmall.f(),
         headlineLarge = t.headlineLarge.f(), headlineMedium = t.headlineMedium.f(), headlineSmall = t.headlineSmall.f(),

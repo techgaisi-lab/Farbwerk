@@ -136,6 +136,12 @@ class TransformTool(private val state: EditorState) : ToolInputHandler {
         val base: Bitmap?,
         val floating: Bitmap,
     ) {
+        /**
+         * Verkleinerte Fassungen nur für die Anzeige. Ein Foto in voller Dokumentauflösung (bis 100 MB) passt nicht in den
+         * Texturspeicher der Oberfläche und würde sonst für jedes Bild – auch für den laufenden Rahmen – neu zur GPU kopiert.
+         */
+        val shownFloating: Bitmap = forDisplay(floating)
+        val shownBase: Bitmap? = base?.let { forDisplay(it) }
         var draw: ((Canvas) -> Unit)? = null
     }
 
@@ -161,6 +167,7 @@ class TransformTool(private val state: EditorState) : ToolInputHandler {
     private val srcPts = FloatArray(8)
 
     private val previewPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val basePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val srcPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) }
 
     // ---------------------------------------------------------------- Ziehen
@@ -296,7 +303,7 @@ class TransformTool(private val state: EditorState) : ToolInputHandler {
                 Canvas(base).drawBitmap(sel.mask, 0f, 0f, dstOut)
             }
             floating.setHasMipMap(interpolation == Interpolation.BICUBIC)
-            Part(l, base, floating)
+            Part(l, base, floating).also { it.shownFloating.setHasMipMap(interpolation == Interpolation.BICUBIC) }
         }
         val ss = Session(parts, rect, sel, fMask, state.undo.version)
         s = ss
@@ -367,6 +374,8 @@ class TransformTool(private val state: EditorState) : ToolInputHandler {
             doc.selection = newSel
             SelectionActions.noteSelection(doc, newSel)
         }
+        // Wieder als Kacheln ablegen: Die dokumentgroße Bitmap (bis 100 MB je Ebene) wird nicht mehr gebraucht
+        for (p in ss.parts) p.layer.compactPixels()
         state.undo.push(CompositeAction("Transformieren", actions))
         end()
         state.invalidate()
@@ -417,7 +426,7 @@ class TransformTool(private val state: EditorState) : ToolInputHandler {
 
     fun changeInterpolation(i: Interpolation) {
         interpolation = i
-        s?.parts?.forEach { it.floating.setHasMipMap(i == Interpolation.BICUBIC) }
+        s?.parts?.forEach { it.floating.setHasMipMap(i == Interpolation.BICUBIC); it.shownFloating.setHasMipMap(i == Interpolation.BICUBIC) }
         state.invalidate()
     }
 
@@ -1042,19 +1051,25 @@ class TransformTool(private val state: EditorState) : ToolInputHandler {
     /** drawOverride einer Ebene: Rest + schwebender Inhalt mit Transformation. */
     private fun drawPart(c: Canvas, p: Part) {
         if (s == null) return
-        p.base?.let { c.drawBitmap(it, 0f, 0f, null) }
+        val screen = c.isHardwareAccelerated
+        p.base?.let {
+            if (screen) c.drawBitmap(p.shownBase ?: it, null, RectF(0f, 0f, it.width.toFloat(), it.height.toFloat()), basePaint)
+            else c.drawBitmap(it, 0f, 0f, null)
+        }
         previewPaint.isFilterBitmap = interpolation != Interpolation.NEAREST
         previewPaint.isAntiAlias = interpolation != Interpolation.NEAREST
-        drawFloating(c, p.floating, previewPaint)
+        drawFloating(c, if (screen) p.shownFloating else p.floating, previewPaint, p.floating.width, p.floating.height)
     }
 
-    private fun drawFloating(c: Canvas, floating: Bitmap, paint: Paint) {
+    /** [w]×[h] = Maße des Originals, falls [floating] eine verkleinerte Fassung davon ist. */
+    private fun drawFloating(c: Canvas, floating: Bitmap, paint: Paint, w: Int = floating.width, h: Int = floating.height) {
         if (warped) {
             ensureFine()
             c.drawBitmapMesh(floating, FINE, FINE, fine, 0, null, 0, paint)
         } else {
             c.save()
             c.concat(matrix)
+            c.scale(w / floating.width.toFloat(), h / floating.height.toFloat())
             c.drawBitmap(floating, 0f, 0f, paint)
             c.restore()
         }
@@ -1304,6 +1319,15 @@ class TransformTool(private val state: EditorState) : ToolInputHandler {
     }
 
     companion object {
+        /** Größte Pixelzahl der Vorschau: etwa ein großer Tablet-Bildschirm. */
+        private const val MAX_SHOWN_PIXELS = 6_000_000f
+
+        private fun forDisplay(b: Bitmap): Bitmap {
+            val k = kotlin.math.sqrt(MAX_SHOWN_PIXELS / (b.width.toFloat() * b.height))
+            if (k >= 1f) return b
+            return Bitmap.createScaledBitmap(b, max(1, (b.width * k).toInt()), max(1, (b.height * k).toInt()), true)
+        }
+
         /** Kontrollpunkte je Richtung beim Verkrümmen. */
         const val GRID = 4
         /** Render-Gitter-Auflösung (Vielfaches von GRID-1). */

@@ -65,7 +65,7 @@ fun CopyPasteMenu(state: EditorState, modifier: Modifier = Modifier) {
     FloatingWindowCard(
         modifier
             .offset { IntOffset(windowOffset.x.roundToInt(), windowOffset.y.roundToInt()) }
-            .width(372.dp)
+            .width(480.dp)
     ) {
         FloatingWindowHeader(
             title = "Kopieren & Einfügen",

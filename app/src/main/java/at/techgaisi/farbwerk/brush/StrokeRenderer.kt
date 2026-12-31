@@ -178,6 +178,7 @@ class StrokeRenderer {
     private var taperOpAmt = 0f
     private var taperPressAmt = 0f
     private var streamK = 1f
+    private var reachesPen = true
     private var strokeRotOffset = 0f
     private var linearMix = false
     private var expr = 0f
@@ -264,6 +265,9 @@ class StrokeRenderer {
             smY += (ay - smY) * max(streamK, 0.35f)
             addControl(smX, smY, smP, lastTilt, lastOrient)
         }
+        // Wenig Glättung: Der Strich endet genau an der Stiftspitze – auch in der Live-Ansicht ([beginPreviewEnd]),
+        // sonst liefe er während des Malens sichtbar hinter dem Stift her. Starke Glättung zieht absichtlich nach.
+        if (reachesPen) addControl(lastRawX, lastRawY, smP, lastTilt, lastOrient)
         if (wCount >= 2) {
             crSegment(wx[1], wy[1], wx[2], wy[2], wx[3], wy[3], wx[3], wy[3], 2, 3)
         }
@@ -542,6 +546,7 @@ class StrokeRenderer {
         streamK = 1f - s.pow(0.6f) * 0.93f
         stabWindow = (1 + ((b[BP.STABILIZE] + b[BP.MOTION_FILTER] * 0.5f + globalMotionFilter * 0.5f) * 24f).roundToInt())
             .coerceIn(1, stabX.size)
+        reachesPen = s <= 0.6f && stabWindow <= 2
 
         // Strich-Farbstreuung
         var c = color

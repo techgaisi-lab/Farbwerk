@@ -123,6 +123,7 @@ open class View(val context: Context) {
     }
     open fun onTouchEvent(event: MotionEvent): Boolean = false
     open fun onHoverEvent(event: MotionEvent): Boolean = false
+    open fun onResolvePointerIcon(event: MotionEvent, pointerIndex: Int): PointerIcon? = null
     open fun onGenericMotionEvent(event: MotionEvent): Boolean = false
     open fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = false
     open fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = false
@@ -207,14 +208,32 @@ class Window internal constructor() {
     var statusBarColor: Int = 0
     var navigationBarColor: Int = 0
     val decorView: View? get() = null
-    val attributes: WindowManager.LayoutParams = WindowManager.LayoutParams()
+    var attributes: WindowManager.LayoutParams = WindowManager.LayoutParams()
     fun addFlags(flags: Int) {}
     fun clearFlags(flags: Int) {}
     fun setSoftInputMode(mode: Int) {}
 }
 
-object WindowManager {
+/** Bildschirm mit seinen Modi; auf dem Desktop bestimmt das Fenstersystem die Bildrate. */
+class Display internal constructor() {
+    class Mode internal constructor(val modeId: Int, val physicalWidth: Int, val physicalHeight: Int, val refreshRate: Float)
+    val mode: Mode? get() = null
+    val supportedModes: Array<Mode> get() = emptyArray()
+}
+
+/** Mauszeiger-Symbol; den Zeiger setzt auf dem Desktop Compose. */
+class PointerIcon internal constructor() {
+    companion object {
+        const val TYPE_NULL = 0
+        fun getSystemIcon(context: android.content.Context, type: Int): PointerIcon = PointerIcon()
+    }
+}
+
+class WindowManager internal constructor() {
+    val defaultDisplay: Display? get() = null
+
     class LayoutParams {
+        var preferredDisplayModeId: Int = 0
         var screenBrightness: Float = -1f
         companion object {
             const val FLAG_KEEP_SCREEN_ON = 0x80

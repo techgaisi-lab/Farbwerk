@@ -16,6 +16,7 @@ import java.lang.management.ManagementFactory
  */
 open class Activity : ContextWrapper(DesktopContext) {
     val window: Window = Window()
+    val windowManager: android.view.WindowManager = android.view.WindowManager()
     var isFinishing: Boolean = false
         private set
     var title: CharSequence? = "Farbwerk"
@@ -23,10 +24,13 @@ open class Activity : ContextWrapper(DesktopContext) {
 
     protected open fun onCreate(savedInstanceState: Bundle?) {}
     protected open fun onStart() {}
+    open fun onAttachedToWindow() {}
+    open fun onUserInteraction() {}
     protected open fun onResume() {}
     protected open fun onPause() {}
     protected open fun onStop() {}
     protected open fun onDestroy() {}
+    open fun onTrimMemory(level: Int) {}
 
     open fun dispatchKeyEvent(event: KeyEvent): Boolean = false
 

@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,16 +51,16 @@ import at.techgaisi.farbwerk.ui.theme.LocalUi
  */
 object FloatingTokens {
     /** `panelInset` – Segmentleiste, Gruppen-Container. */
-    val panelInset = Color(0xFF3A3A3C)
+    val panelInset = Color(0x0DFFFFFF)
     /** `textSecondary` – Untertitel, Beschriftungen. */
     val textSecondary = Color(0x8CFFFFFF)
     /** `iconIdle` – inaktive Symbole. */
-    val iconIdle = Color(0xD9FFFFFF)
+    val iconIdle = Color(0xFFC3C3C3)
     /** `accent` laut Spezifikation. */
-    val accent = Color(0xFF0A84FF)
+    val accent = Color(0xFF3174F6)
     val grip = Color(0x4DFFFFFF)
     val closeBg = Color(0x33FFFFFF)
-    val radius = 13.dp
+    val radius = 32.dp
     val shadow = 24.dp
 }
 
@@ -83,7 +85,7 @@ fun FloatingWindowCard(modifier: Modifier = Modifier, content: @Composable Colum
 /** Greifleiste 36 × 4 dp. */
 @Composable
 fun GripBar(modifier: Modifier = Modifier) {
-    Box(modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(FloatingTokens.grip))
+    Box(modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(FloatingTokens.grip))
 }
 
 /** Runder Schließen-Knopf: Kreis Ø 18 dp (Weiß @ 20 %) mit ×, Trefferfläche 32 dp. */
@@ -141,15 +143,15 @@ fun FloatingWindowHeader(
                 ) { ch, d -> ch.consume(); drag(d) }
             }
     ) {
-        Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), contentAlignment = Alignment.Center) { GripBar() }
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 3.dp), contentAlignment = Alignment.Center) { GripBar() }
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 6.dp),
+            Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, bottom = 0.dp).heightIn(min = 37.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Column(Modifier.weight(1f).padding(top = 2.dp)) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    title, color = ui.text, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 22.sp,
+                    title, color = ui.text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 28.sp,
                 )
                 when {
                     subtitleContent != null -> subtitleContent()
@@ -157,7 +159,7 @@ fun FloatingWindowHeader(
                 }
             }
             if (trailing != null) trailing()
-            if (onClose != null) CloseCircle(onClose)
+            if (onClose != null) CloseCircle(onClose, Modifier.offset(y = (-3).dp))
         }
     }
 }

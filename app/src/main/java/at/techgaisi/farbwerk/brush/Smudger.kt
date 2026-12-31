@@ -32,6 +32,7 @@ class Smudger(private val painter: DabPainter) {
     private val dstIn = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
     private val dstOut = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
     private val add = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
+    private val over = Paint(Paint.FILTER_BITMAP_FLAG)
     private val atop = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP) }
     private val srcRect = Rect()
     private val full = Rect()
@@ -39,6 +40,11 @@ class Smudger(private val painter: DabPainter) {
 
     /** Grundaufnahme 0..1 (Pinsel-Eigenschaft "Wischen: Farbaufnahme"). */
     var pickup = 0.5f
+    /** Ziel ohne Auswahl: große Tupfer werden zeilenweise auf mehrere Kerne verteilt. */
+    var bands = false
+    private var bandCanvases = arrayOfNulls<Canvas>(0)
+    private var bandBitmap: Bitmap? = null
+    private var alphaBytes = ByteArray(0)
     var alphaLock = false
 
     /** Vor jedem Strich: Größe des Ladespeichers und Anzahl der Symmetrie-Kopien festlegen. */
@@ -96,14 +102,13 @@ class Smudger(private val painter: DabPainter) {
         tc.drawBitmap(cb, 0f, 0f, srcPaint)
         tc.drawBitmap(mb, 0f, 0f, dstIn)
 
-        if (alphaLock) {
-            atop.alpha = a
-            layerCanvas.drawBitmap(tb, full, dst, atop)
-        } else {
-            dstOut.alpha = a
-            layerCanvas.drawBitmap(mb, full, dst, dstOut)
-            add.alpha = a
-            layerCanvas.drawBitmap(tb, full, dst, add)
+        // Deckend geladene Farbe (Fotos, volle Flächen): „wegnehmen + addieren“ ist dann genau „darüberlegen“ – die halbe Arbeit
+        val opaque = !alphaLock && isOpaque(cb)
+        atop.alpha = a; over.alpha = a; dstOut.alpha = a; add.alpha = a
+        paintInto(layerCanvas, layerBitmap) { c ->
+            if (alphaLock) c.drawBitmap(tb, full, dst, atop)
+            else if (opaque) c.drawBitmap(tb, full, dst, over)
+            else { c.drawBitmap(mb, full, dst, dstOut); c.drawBitmap(tb, full, dst, add) }
         }
 
         // neue Farbe aufnehmen – je stärker der Wisch, desto länger hält die geladene Farbe
@@ -115,7 +120,37 @@ class Smudger(private val painter: DabPainter) {
         out.union(dst.left - 1, dst.top - 1, dst.right + 1, dst.bottom + 1)
     }
 
+    private fun isOpaque(b: Bitmap): Boolean {
+        val n = b.rowBytes * b.height
+        if (alphaBytes.size < n) alphaBytes = ByteArray(n)
+        b.copyPixelsToBuffer(java.nio.ByteBuffer.wrap(alphaBytes, 0, n))
+        var i = 3
+        while (i < n) { if (alphaBytes[i].toInt() and 0xFF < 254) return false; i += 4 }
+        return true
+    }
+
+    /** Zeichnet mit [fn] in die Ebene – große Tupfer in Zeilenstreifen gleichzeitig (jeder Streifen mit eigener Zeichenfläche). */
+    private inline fun paintInto(canvas: Canvas, bitmap: Bitmap, crossinline fn: (Canvas) -> Unit) {
+        val top = maxOf(0, srcRect.top); val bottom = minOf(bitmap.height, srcRect.bottom)
+        val rows = bottom - top
+        val parts = minOf(BrushParallel.THREADS, rows / 48)
+        if (!bands || parts < 2 || srcRect.width().toLong() * rows < 90_000L) { fn(canvas); return }
+        if (bandBitmap !== bitmap || bandCanvases.size != BrushParallel.THREADS) {
+            bandBitmap = bitmap
+            bandCanvases = Array(BrushParallel.THREADS) { Canvas(bitmap) }
+        }
+        val list = bandCanvases
+        BrushParallel.run(parts) { p ->
+            val c = list[p]!!
+            c.save()
+            c.clipRect(0, top + rows * p / parts, bitmap.width, top + rows * (p + 1) / parts)
+            fn(c)
+            c.restore()
+        }
+    }
+
     fun release() {
+        bandBitmap = null; bandCanvases = arrayOfNulls(0)
         carried.forEach { it?.recycle() }
         carried = arrayOfNulls(0); carriedCanvas = arrayOfNulls(0)
         mask?.recycle(); mask = null; maskCanvas = null

@@ -11,6 +11,12 @@ class PackageInfo {
     val longVersionCode: Long get() = versionCode.toLong()
 }
 
+class ApplicationInfo {
+    @JvmField var flags: Int = 0
+
+    companion object { const val FLAG_DEBUGGABLE = 2 }
+}
+
 class PackageManager {
     fun getPackageInfo(packageName: String, flags: Int): PackageInfo = PackageInfo()
     fun hasSystemFeature(name: String): Boolean = false

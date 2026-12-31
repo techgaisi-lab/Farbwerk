@@ -228,16 +228,31 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     private fun fitMatrix(): Matrix {
         val doc = state.document ?: return Matrix()
         val m = Matrix()
+        // Sichtbare Fläche: unter der oberen Leiste (im Vollbild der ganze Bildschirm)
+        val top = if (state.fullscreen) 0f else chromeTop
         val margin = 40f * density
-        val s = min((width - 2 * margin) / doc.width, (height - 2 * margin) / doc.height).coerceAtLeast(0.01f)
+        val s = min((width - 2 * margin) / doc.width, (height - top - 2 * margin) / doc.height).coerceAtLeast(0.01f)
         m.postScale(s, s)
-        m.postTranslate((width - doc.width * s) / 2f, (height - doc.height * s) / 2f)
+        m.postTranslate((width - doc.width * s) / 2f, top + (height - top - doc.height * s) / 2f)
         return m
     }
 
+    private val fitted = Matrix()
+
+    /** Höhe von Statusleiste + oberer Leiste (px). Eine noch eingepasste Ansicht rückt mit. */
+    var chromeTop = 0f
+        set(v) {
+            if (field == v) return
+            val stillFitted = initialized && viewMatrix == fitted
+            field = v
+            if (stillFitted) fitToScreen(false)
+        }
+
     fun fitToScreen(animate: Boolean) {
         if (width == 0) return
-        animateTo(fitMatrix(), animate)
+        val m = fitMatrix()
+        fitted.set(m)
+        animateTo(m, animate)
     }
 
     fun actualSize() {
@@ -292,6 +307,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         canvas.drawColor(if (light) Color.rgb(217, 217, 221) else Color.rgb(30, 30, 32)) // Arbeitsfläche (Theme: workspace)
         drawWorkspaceGrid(canvas, light)
         val doc = state.document ?: return
+        if (predictionDue) {
+            predictionDue = false
+            if (mode == Mode.STROKE) { prepareInverse(); dispatchPrediction(strokeHandler) }
+        }
         val bounds = docBounds.apply { set(0f, 0f, doc.width.toFloat(), doc.height.toFloat()) }
 
         canvas.save()
@@ -307,6 +326,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             drawChecker(canvas, doc)
             try {
                 Compositor.draw(canvas, doc)
+                if (at.techgaisi.farbwerk.render.TiledCompositor.refinementPending) postInvalidateOnAnimation()
             } catch (t: Throwable) {
                 android.util.Log.e("Farbwerk", "Compositor", t)
             }
@@ -465,6 +485,16 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     // Bewegungsvorhersage
     private val predictor: MotionEventPredictor? = try { MotionEventPredictor.newInstance(this) } catch (t: Throwable) { null }
     private val predictedPts = ArrayList<InputPoint>(32)
+    /** Seit dem letzten Bild kamen neue Punkte → vor dem Zeichnen einmal neu vorhersagen. */
+    private var predictionDue = false
+    /** Stift steht still und liefert keine Punkte mehr: Vorhersage zurücknehmen, sonst bliebe sie über ihn hinaus stehen. */
+    private val clearPredictionRunnable = Runnable {
+        if (mode != Mode.STROKE) return@Runnable
+        predictionDue = false
+        predictedPts.clear()
+        try { strokeHandler?.onPredicted(predictedPts) } catch (t: Throwable) { android.util.Log.e("Farbwerk", "predict", t) }
+        postInvalidateOnAnimation()
+    }
 
     // Schweben (Hover) und Seitentaste
     private val hoverPreview = HoverPreview(state)
@@ -606,6 +636,12 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         return true
     }
 
+    /** Beim Schweben zeigt die App selbst den Pinselumriss – der Systemzeiger des Stifts läge sonst störend darüber. */
+    override fun onResolvePointerIcon(e: MotionEvent, pointerIndex: Int): android.view.PointerIcon? =
+        if (state.document != null && state.prefs.hoverPreview && isStylus(e, pointerIndex))
+            android.view.PointerIcon.getSystemIcon(context, android.view.PointerIcon.TYPE_NULL)
+        else super.onResolvePointerIcon(e, pointerIndex)
+
     override fun onHoverEvent(e: MotionEvent): Boolean = handleHover(e) || super.onHoverEvent(e)
 
     override fun onGenericMotionEvent(e: MotionEvent): Boolean {
@@ -712,8 +748,9 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         cancelTimers()
         fingerSuppressed = false
         strokeTempTool = null
-        // Frame-gebündelte Zustellung beibehalten: onMove verarbeitet auch alle historischen Samples.
-        // Ungebündelte Zustellung vervielfacht UI-Arbeit und Vorhersagen zwischen zwei Bildern.
+        // Stift ungebündelt: Jedes Sample wird sofort geglättet, statt gesammelt am Bildanfang zu warten. Gezeichnet
+        // und vorhergesagt wird trotzdem nur einmal pro Bild ([onDraw]) – mit dem neuesten Stand.
+        if (isStylus(e, 0)) requestUnbufferedDispatch(e)
         state.copyPasteMenuVisible = false
         if (state.openPanel != at.techgaisi.farbwerk.model.Panel.NONE) {
             // Tippen auf die Leinwand schließt offene Panels (wie im Original) – und malt nicht.
@@ -896,7 +933,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
 
     /**
      * Der Stift setzt auf, während schon Finger (meist der Handballen) liegen: Finger-Aktion verwerfen
-     * und mit dem Stift malen – wie Procreate, das den Stift immer bevorzugt.
+     * und mit dem Stift malen – der Stift hat immer Vorrang.
      */
     private fun onStylusJoins(e: MotionEvent, idx: Int) {
         when (mode) {
@@ -916,6 +953,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
             Mode.PAN_SPACE -> return
             else -> {}
         }
+        requestUnbufferedDispatch(e)
         cancelTimers()
         fingerSuppressed = false
         strokeTempTool = null
@@ -961,7 +999,9 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 lastPoint = np
                 val h = strokeHandler
                 try { h?.onStrokeMove(pts) } catch (t: Throwable) { android.util.Log.e("Farbwerk", "move", t) }
-                dispatchPrediction(h)
+                predictionDue = true
+                handler.removeCallbacks(clearPredictionRunnable)
+                handler.postDelayed(clearPredictionRunnable, PREDICTION_STALE_MS)
                 postInvalidateOnAnimation()
             }
             Mode.GESTURE -> {
@@ -1047,7 +1087,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                 val idx = e.findPointerIndex(strokePointerId).let { if (it < 0) 0 else it }
                 if (canceled) cancelStroke() else finishStroke(toDoc(e, idx))
             }
-            Mode.GESTURE -> if (!canceled) endGesture(e)
+            Mode.GESTURE -> {
+                if (!canceled) endGesture(e)
+                if (gestureMoved && !gestureToTool && !gestureConsumed && animator?.isRunning != true) straightenView()
+            }
             Mode.EYEDROPPER -> {
                 if (canceled) state.eyedropper.cancel() else state.eyedropper.end(toDoc(e, 0))
                 eyedropperActive = false
@@ -1084,6 +1127,8 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     }
 
     private fun finishStroke(p: InputPoint) {
+        predictionDue = false
+        handler.removeCallbacks(clearPredictionRunnable)
         handler.removeCallbacks(quickShapeRunnable); quickShapeScheduled = false
         handler.removeCallbacks(holdEyedropperRunnable)
         // Handler vor dem Aufruf lösen: falls onStrokeEnd z. B. einen Werkzeugwechsel auslöst,
@@ -1118,6 +1163,8 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     }
 
     private fun cancelStroke() {
+        predictionDue = false
+        handler.removeCallbacks(clearPredictionRunnable)
         handler.removeCallbacks(quickShapeRunnable); quickShapeScheduled = false
         handler.removeCallbacks(holdEyedropperRunnable)
         try { strokeHandler?.onStrokeCancel() } catch (t: Throwable) { android.util.Log.e("Farbwerk", "cancel", t) }
@@ -1192,6 +1239,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     private fun startGesture(e: MotionEvent) {
         mode = Mode.GESTURE
         gestureMaxPointers = e.pointerCount
+        heldRotation = 0f
         gestureStartTime = e.eventTime
         gestureMoved = false
         gestureConsumed = false
@@ -1216,6 +1264,30 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         val restMs = if (state.prefs.palmRejection >= 2) 100L else 200L
         gestureSuppressTaps = fingerSuppressed && e.eventTime - strokeStartTime > restMs
         if (!gestureSuppressTaps) scheduleRapid()
+    }
+
+    /** Beim Zoomen und Verschieben noch nicht wirksame Drehung der Finger (Grad); NaN = Drehung ist freigegeben. */
+    private var heldRotation = 0f
+
+    /** Dreht erst, wenn die Finger es deutlich tun – sonst stünde die Leinwand nach jedem Zoomen ein wenig schief. */
+    private fun rotateView(degrees: Float, cx: Float, cy: Float) {
+        if (heldRotation.isNaN()) { viewMatrix.postRotate(degrees, cx, cy); return }
+        heldRotation += degrees
+        if (abs(heldRotation) > ROTATION_THRESHOLD) heldRotation = Float.NaN
+    }
+
+    /** Fast gerade Leinwand nach der Geste genau auf 0/90/180/270 Grad stellen. */
+    private fun straightenView() {
+        val v = FloatArray(9); viewMatrix.getValues(v)
+        val angle = Math.toDegrees(atan2(v[Matrix.MSKEW_Y], v[Matrix.MSCALE_X]).toDouble()).toFloat()
+        val off = angle - Math.round(angle / 90f) * 90f
+        if (off == 0f || abs(off) > STRAIGHTEN_WITHIN) return
+        val target = Matrix(viewMatrix).apply { postRotate(-off, gestureLastCx, gestureLastCy) }
+        // Rundungsreste entfernen: exakt waagrecht/senkrecht
+        target.getValues(v)
+        for (i in intArrayOf(Matrix.MSCALE_X, Matrix.MSKEW_X, Matrix.MSKEW_Y, Matrix.MSCALE_Y)) if (abs(v[i]) < 1e-4f) v[i] = 0f
+        target.setValues(v)
+        animateTo(target, true)
     }
 
     private fun resetGestureGeometry(e: MotionEvent, excludeIndex: Int = -1) {
@@ -1279,7 +1351,7 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
                     var da = angle - gestureLastAngle
                     if (da > Math.PI) da -= (2 * Math.PI).toFloat()
                     if (da < -Math.PI) da += (2 * Math.PI).toFloat()
-                    if (state.prefs.rotateWithPinch) viewMatrix.postRotate(Math.toDegrees(da.toDouble()).toFloat(), cx, cy)
+                    if (state.prefs.rotateWithPinch) rotateView(Math.toDegrees(da.toDouble()).toFloat(), cx, cy)
                     updateInverse(); invalidate()
                 }
                 gestureLastSpan = span
@@ -1387,6 +1459,10 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
     }
 
     private companion object {
+        /** Drehung der Finger (Grad), ab der sich die Leinwand mitdreht. */
+        const val ROTATION_THRESHOLD = 5f
+        /** Abweichung von 0/90/180/270 Grad, die nach der Geste begradigt wird. */
+        const val STRAIGHTEN_WITHIN = 3f
         const val HALF_PI = (Math.PI / 2.0).toFloat()
         val BRUSH_TOOLS = setOf(Tool.PAINT, Tool.SMUDGE, Tool.ERASE)
         /** Samsung-S-Pen-Aktionen mit gedrückter Seitentaste (ältere Galaxy-Geräte). */
@@ -1397,6 +1473,8 @@ class CanvasView(context: Context, private val state: EditorState) : View(contex
         /** KeyEvent.KEYCODE_STYLUS_BUTTON_PRIMARY … _TAIL (API 34). */
         const val KEYCODE_STYLUS_FIRST = 308
         const val KEYCODE_STYLUS_LAST = 311
+        /** Ohne neuen Stiftpunkt wird die Bewegungsvorhersage nach dieser Zeit (ms) verworfen. */
+        const val PREDICTION_STALE_MS = 32L
         /** Ruhezeit nach einem Strich, bis die Hardware-Ebene wieder angelegt wird (ms). */
         const val LAYER_RESTORE_DELAY_MS = 400L
     }

@@ -24,7 +24,7 @@ class BrushPad(val width: Int, val height: Int) {
     private val renderer = StrokeRenderer()
     private val painter = DabPainter()
     private val mergePaint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val thresholdPaint = Paint()
+    private val thresholdPaint = Paint().apply { isAntiAlias = false } // sonst Nähte an den Puffer-Kacheln
     private var thresholdOn = false
     private val plain = Paint(Paint.FILTER_BITMAP_FLAG)
     private val dirty = RectF()

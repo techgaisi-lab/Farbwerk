@@ -3,7 +3,7 @@ package at.techgaisi.farbwerk.ui.color
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,11 +24,11 @@ import kotlin.math.roundToInt
 fun ClassicTab(model: HsvModel) {
     val ui = LocalUi.current
     val hueColor = ColorMath.hsvToArgb(model.h, 1f, 1f).toUiColor()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 6.dp)) {
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(1.25f)
+                .weight(1f)
                 .colorGestures(
                     onPress = { p, s ->
                         model.set(
@@ -45,14 +45,14 @@ fun ClassicTab(model: HsvModel) {
             drawRoundRect(ui.divider, cornerRadius = cr, style = Stroke(1.dp.toPx()))
             drawKnob(Offset(model.s * size.width, (1f - model.v) * size.height), 11.dp.toPx(), model.argb.toUiColor())
         }
-        Spacer(Modifier.height(14.dp))
-        LabeledSlider(
-            "Farbton", "${model.h.roundToInt()}°", model.h / 360f,
+        Spacer(Modifier.height(6.dp))
+        GradientSlider(
+            model.h / 360f,
             Brush.horizontalGradient(HueColors), hueColor,
             onChange = { model.set(h = it * 360f) }, onRelease = { model.release() }
         )
-        LabeledSlider(
-            "Sättigung", "${(model.s * 100).roundToInt()} %", model.s,
+        GradientSlider(
+            model.s,
             Brush.horizontalGradient(listOf(
                 ColorMath.hsvToArgb(model.h, 0f, model.v).toUiColor(),
                 ColorMath.hsvToArgb(model.h, 1f, model.v).toUiColor()
@@ -60,8 +60,8 @@ fun ClassicTab(model: HsvModel) {
             model.argb.toUiColor(),
             onChange = { model.set(s = it) }, onRelease = { model.release() }
         )
-        LabeledSlider(
-            "Helligkeit", "${(model.v * 100).roundToInt()} %", model.v,
+        GradientSlider(
+            model.v,
             Brush.horizontalGradient(listOf(Color.Black, ColorMath.hsvToArgb(model.h, model.s, 1f).toUiColor())),
             model.argb.toUiColor(),
             onChange = { model.set(v = it) }, onRelease = { model.release() }

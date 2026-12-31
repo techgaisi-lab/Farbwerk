@@ -179,8 +179,8 @@ object QuickMenuController {
 }
 
 /**
- * Darstellung des QuickMenus: Ring aus 6 runden Knöpfen (je 64 dp) um einen Mittelknopf (56 dp, Profilname),
- * Durchmesser ~248 dp. Ploppt gefedert auf. Halten auf einem Knopf → „Aktion festlegen“;
+ * Darstellung des QuickMenus: Ring aus 6 runden Knöpfen (je 82 dp) um einen Mittelknopf (66 dp, Profilname),
+ * Durchmesser ~300 dp. Ploppt gefedert auf. Halten auf einem Knopf → „Aktion festlegen“;
  * Mittelknopf → Profile (wechseln, „+“ neu, Doppeltippen benennt um).
  */
 @Composable
@@ -291,7 +291,8 @@ private fun QuickMenuButton(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            label, color = if (highlighted) ui.onAccent else ui.text, fontSize = 10.5.sp, lineHeight = 12.sp,
+            // langes Wort an der Silbe trennen statt mitten im Wort
+            label.replace("zusammenfügen", "zusammen-\nfügen"), color = if (highlighted) ui.onAccent else ui.text, fontSize = 10.5.sp, lineHeight = 12.sp,
             textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 5.dp),
         )

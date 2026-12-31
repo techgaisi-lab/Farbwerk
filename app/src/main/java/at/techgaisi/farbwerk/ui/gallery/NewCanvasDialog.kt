@@ -102,7 +102,7 @@ internal object GalleryTokens {
     val textPrimary = Color.White
     val textSecondary = Color(0x8CFFFFFF)  // Weiß @ 55 %
     val iconIdle = Color(0xD9FFFFFF)       // Weiß @ 85 %
-    val accent = Color(0xFF0A84FF)
+    val accent = Color(0xFF3174F6)
     val destructive = Color(0xFFFF453A)
     val panelRadius = 13.dp
     val arrowW = 18.dp

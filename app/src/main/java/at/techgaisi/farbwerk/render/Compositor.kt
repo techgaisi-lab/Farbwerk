@@ -47,16 +47,22 @@ import kotlin.math.hypot
  */
 object Compositor {
 
+    /**
+     * Farbe zum Zeichnen von Ebenenkacheln. `Paint()` glättet auf neueren Android-Versionen Kanten; an den Stoßkanten skalierter
+     * Kacheln würden dann beide Seiten halb durchsichtig und der Untergrund schiene als feines Raster durch.
+     */
+    private fun tilePaint() = Paint().apply { isAntiAlias = false }
+
     /** Wiederverwendbare Zeichenobjekte (je Thread, da flatten auch im Hintergrund laufen kann). */
     private class Ctx {
         /** Direktes Zeichnen einer Ebene (Alpha + BlendMode). */
-        val direct = Paint()
+        val direct = tilePaint()
         /** Paint beim Zurückschreiben einer Offscreen-Ebene (Alpha, BlendMode). */
         val layer = Paint()
         /** Inhalt innerhalb einer Offscreen-Ebene. */
-        val plain = Paint()
+        val plain = tilePaint()
         /** Beschneiden mit Alpha (Masken als ALPHA_8 und Schnittmasken-Basis). */
-        val dstIn = Paint().apply { blendMode = BlendMode.DST_IN }
+        val dstIn = tilePaint().apply { blendMode = BlendMode.DST_IN }
         /** Offscreen-Ebene für eine Schnittmasken-Basis mit Maske/drawOverride. */
         val dstInLayer = Paint().apply { blendMode = BlendMode.DST_IN }
         /** Beschneiden mit der Helligkeit einer ARGB-Maske (weiß = sichtbar). */

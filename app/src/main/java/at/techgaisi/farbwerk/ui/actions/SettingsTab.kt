@@ -143,6 +143,11 @@ private fun MainPage(p: Prefs) {
         ActionGroup(footer = "Kurz tippen öffnet das QuickMenu; halten und ziehen verschiebt die Leinwand.") {
             SwitchRow("Leertaste öffnet QuickMenu", p.spaceQuickMenu) { p.spaceQuickMenu = it; p.save() }
         }
+        if (at.techgaisi.farbwerk.render.EngineDiagnostics.available) ActionGroup(header = "Testversion") {
+            SwitchRow("Engine-Messwerte anzeigen", at.techgaisi.farbwerk.render.EngineDiagnostics.visible) {
+                at.techgaisi.farbwerk.render.EngineDiagnostics.visible = it
+            }
+        }
     }
 }
 

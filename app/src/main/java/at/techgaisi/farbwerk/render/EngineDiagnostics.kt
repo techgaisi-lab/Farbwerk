@@ -15,6 +15,10 @@ import at.techgaisi.farbwerk.EditorState
 object EngineDiagnostics {
     var text by mutableStateOf("Engine-Test: beim Zeichnen werden Framezeiten und Speicher angezeigt")
         private set
+    /** Messanzeige unten links (Aktionen › Optionen, nur in Testversionen vorhanden). */
+    var visible by mutableStateOf(false)
+    /** Laufen in dieser App-Version Messungen (Debug-Build)? */
+    val available: Boolean get() = listener != null
     private var listener: Window.OnFrameMetricsAvailableListener? = null
     private var commitMs = 0.0
     fun recordCommit(nanos: Long) {
@@ -38,7 +42,7 @@ object EngineDiagnostics {
                 val p95 = sorted[((sorted.size - 1) * 0.95).toInt()] / 1_000_000.0
                 val fps = count * 1000.0 / (now - started)
                 val doc = state.document
-                text = "${doc?.width}×${doc?.height} · ${doc?.layers?.size} Ebenen · ${state.brushEngine.liveRenderer}\n" +
+                text = "${doc?.width}×${doc?.height} · ${doc?.layers?.size} Ebenen\n" +
                     String.format(java.util.Locale.ROOT, "%.1f Frames/s · p95 %.1f ms · GPU max %.1f ms\n", fps, p95, gpu / 1_000_000.0) +
                     EngineMemory.statistics(state.document, state.brushEngine.workingBytes, state.undo.memoryBytes) +
                     String.format(java.util.Locale.ROOT, "\nCommit: %.1f ms", commitMs)

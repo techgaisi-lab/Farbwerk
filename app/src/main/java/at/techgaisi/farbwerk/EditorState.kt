@@ -222,7 +222,7 @@ class EditorState(val context: Context) {
     // ---------------- Dokument öffnen/schließen ----------------
     fun openDocument(doc: ArtDocument) {
         at.techgaisi.farbwerk.render.EngineMemory.configure(context)
-        at.techgaisi.farbwerk.render.EngineMemory.clearCaches()
+        at.techgaisi.farbwerk.render.EngineMemory.switchDocument(doc)
         // Sitzungen des bisherigen Dokuments (z. B. bei "Leinwandgröße ändern") verwerfen,
         // bevor das neue Dokument gesetzt wird – sie verweisen noch auf alte Ebenen.
         canvasView?.abortStroke()

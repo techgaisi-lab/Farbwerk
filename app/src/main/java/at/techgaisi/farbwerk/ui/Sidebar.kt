@@ -129,20 +129,20 @@ private fun sidebarValues(state: EditorState): SidebarValues {
     )
 }
 
-/** Trefferhöhe der Rückgängig-/Wiederholen-Knöpfe (Symbol 18 dp, je 5 dp Luft oben/unten). */
-private val UndoRowHeight = 28.dp
+/** Trefferhöhe der Rückgängig-/Wiederholen-Knöpfe (Symbol 20 dp, je 10 dp Luft oben/unten). */
+private val UndoRowHeight = 40.dp
 /** Senkrechte Luft um das Symbol in einer Rückgängig-Zeile. */
 private val UndoRowSlack = (UndoRowHeight - UiMetrics.undoIcon) / 2
 
 /**
  * Feste Höhe aller Elemente außer den beiden Rillen (UI_SPEC §2):
- * Rand oben · 16 · Modifizierer 13 · 16 · 18 · Rückgängig 18 · 10 · Wiederholen 18 · Rand unten.
+ * Rand oben 6 · 25 · Modifizierer 22,5 · 25 · 25 · Rückgängig 20 · 21 · Wiederholen 20 · Rand unten 15.
  */
 private val SidebarFixedHeight: Dp =
     UiMetrics.sidebarPadTop + UiMetrics.sidebarGapModifier * 2 + UiMetrics.modifierSize +
         UiMetrics.sidebarGapUndo + UiMetrics.undoIcon * 2 + UiMetrics.sidebarGapRedo + UiMetrics.sidebarPadBottom
 
-/** Höhe einer Rille so wählen, dass die ganze Leiste in [available] passt (max. 120 dp laut Spec). */
+/** Höhe einer Rille so wählen, dass die ganze Leiste in [available] passt (max. 170 dp laut Spec). */
 fun sidebarSliderHeight(available: Dp): Dp {
     val free = (available - SidebarFixedHeight) / 2
     return free.coerceIn(UiMetrics.sidebarSliderMin, UiMetrics.sidebarSlider)
@@ -152,8 +152,8 @@ fun sidebarSliderHeight(available: Dp): Dp {
 fun sidebarTotalHeight(slider: Dp): Dp = slider * 2 + SidebarFixedHeight
 
 /**
- * Seitenleiste (UI_SPEC §2): bündig am Bildschirmrand, 34 dp breit, Farbe #2C2C2E, nur die zur Bildmitte
- * zeigenden Ecken 7 dp gerundet. Inhalt: Größen-Rille (oben), Modifizierer-Quadrat, Deckkraft-Rille,
+ * Seitenleiste (UI_SPEC §2): bündig am Bildschirmrand, 51 dp breit, nur die zur Bildmitte
+ * zeigenden Ecken 16 dp gerundet. Inhalt: Größen-Rille (oben), Modifizierer-Quadrat, Deckkraft-Rille,
  * Rückgängig und Wiederholen.
  *
  *  - Regler: Tippen springt, Ziehen mit seitlichem Abstand = feiner; Marken rasten ein.
@@ -190,7 +190,7 @@ fun Sidebar(state: EditorState, modifier: Modifier = Modifier, sliderHeight: Dp 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         SidebarSlider(values.top, sizeMarks, true, sliderHeight, values.setTop)
-        // Modifizierer-Zeile umfasst die beiden 16-dp-Abstände (größere Trefferfläche)
+        // Modifizierer-Zeile umfasst die beiden 25-dp-Abstände (größere Trefferfläche)
         ModifierButton(state)
         SidebarSlider(values.bottom, opacityMarks, false, sliderHeight, values.setBottom)
         Spacer(Modifier.height(UiMetrics.sidebarGapUndo - UndoRowSlack))
@@ -239,7 +239,8 @@ private fun SidebarSlider(
             .height(height)
             .onGloballyPositioned { coords[0] = it }
             .pointerInput(forSize) {
-                val thumbH = UiMetrics.sidebarThumbH.toPx()
+                // Der Daumen bleibt an beiden Enden 4 dp von der Rillenkante weg
+                val thumbH = (UiMetrics.sidebarThumbH + UiMetrics.sidebarThumbInset * 2).toPx()
                 val snapPx = 7.dp.toPx()
                 fun yFor(v: Float) = (1f - v) * (size.height - thumbH) + thumbH / 2
                 fun vFor(y: Float) = (1f - (y - thumbH / 2) / (size.height - thumbH)).coerceIn(0f, 1f)
@@ -284,22 +285,25 @@ private fun SidebarSlider(
                 }
             }
     ) {
-        val thumbH = UiMetrics.sidebarThumbH.toPx()
+        val thumbH = (UiMetrics.sidebarThumbH + UiMetrics.sidebarThumbInset * 2).toPx()
         val grooveW = UiMetrics.sidebarGrooveWidth.toPx()
         val cx = size.width / 2
-        // Rille: 12 dp breit, volle Reglerhöhe, Radius 6 dp
+        // Rille: 40 dp breit, volle Reglerhöhe, helle Haarlinie als Kante
         val grooveR = UiMetrics.sidebarGrooveRadius.toPx()
         drawRoundRect(ui.sliderTrack, Offset(cx - grooveW / 2, 0f), Size(grooveW, size.height), CornerRadius(grooveR))
+        val edge = 0.75.dp.toPx()
+        drawRoundRect(ui.grooveEdge, Offset(cx - grooveW / 2 + edge / 2, edge / 2), Size(grooveW - edge, size.height - edge),
+            CornerRadius(grooveR - edge / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(edge))
         // Marken: feine Querstriche in der Rille
         for (m in marks) {
             val y = (1f - m) * (size.height - thumbH) + thumbH / 2
             drawRoundRect(ui.icon.copy(alpha = 0.5f), Offset(cx - grooveW / 2 + 2.dp.toPx(), y - 0.75.dp.toPx()),
                 Size(grooveW - 4.dp.toPx(), 1.5.dp.toPx()), CornerRadius(0.75.dp.toPx()))
         }
-        // Daumen: Rechteck 20 × 11 dp, Radius 3 dp, ragt seitlich über die Rille hinaus
+        // Daumen: Pille 32,5 × 18 dp, liegt innerhalb der Rille
         val cy = (1f - current) * (size.height - thumbH) + thumbH / 2
         val tw = UiMetrics.sidebarThumbW.toPx() * thumbScale
-        val th = thumbH * thumbScale
+        val th = UiMetrics.sidebarThumbH.toPx() * thumbScale
         val tr = CornerRadius(UiMetrics.sidebarThumbRadius.toPx())
         drawRoundRect(Color.Black.copy(alpha = 0.3f), Offset(cx - tw / 2, cy - th / 2 + 1.dp.toPx()), Size(tw, th), tr)
         drawRoundRect(thumbColor, Offset(cx - tw / 2, cy - th / 2), Size(tw, th), tr)
@@ -307,9 +311,9 @@ private fun SidebarSlider(
 }
 
 /**
- * Modifizierer-Taste (UI_SPEC §2): Quadrat 13 × 13 dp, 1,2 dp Kontur Weiß @ 70 %, Radius 2,5 dp, keine Füllung.
+ * Modifizierer-Taste (UI_SPEC §2): Quadrat 22,5 dp, 2,4 dp Kontur #969696, Radius 5,5 dp, keine Füllung.
  * Aktiv (gehalten / Pipette bereit) wird es in `accent` gefüllt. Trefferfläche: volle Leistenbreite inkl.
- * der 16-dp-Abstände darüber und darunter.
+ * der 25-dp-Abstände darüber und darunter.
  *  - Tippen: Funktion aus „Modifizierer tippen“ (Standard: schwebende Pipette an der zuletzt bemalten Stelle).
  *  - Halten + Leinwand berühren: Funktion aus „Modifizierer halten + Berühren“ (Standard: Pipette).
  *  - Waagrecht vom Rand über die Taste ziehen, dann senkrecht: ganze Leiste verschieben.
@@ -417,8 +421,8 @@ private fun RepeatButton(
 ) {
     val ui = LocalUi.current
     var pressed by remember { mutableStateOf(false) }
-    // inaktiv: Symbolfarbe @ 30 % (UI_SPEC §2)
-    val tint = if (enabled) ui.icon else ui.icon.copy(alpha = 0.3f)
+    // inaktiv: kaum sichtbar (UI_SPEC §2)
+    val tint = if (enabled) ui.icon else ui.icon.copy(alpha = 0.16f)
     val act by rememberUpdatedState(action)
     Box(
         Modifier
@@ -649,7 +653,7 @@ fun ColorDot(
             }
             .clip(CircleShape)
             .background(Color(argb))
-            // 1,5 dp weißer Rand @ 90 % (UI_SPEC §1)
-            .border(UiMetrics.colorDotBorder, Color.White.copy(alpha = 0.9f), CircleShape)
+            // Nur eine kaum sichtbare Kante, damit auch die Leistenfarbe selbst erkennbar bleibt
+            .border(UiMetrics.colorDotBorder, Color.White.copy(alpha = 0.14f), CircleShape)
     )
 }

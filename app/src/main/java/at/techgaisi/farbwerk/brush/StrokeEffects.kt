@@ -52,6 +52,7 @@ object StrokeEffects {
         val w = r.width(); val h = r.height()
         if (w.toLong() * h > 40_000_000L) return // Schutz vor riesigen Bereichen
         val mode = b.int(BP.BURNT_MODE)
+        if (touched != null && tile > 0 && applyCoarse(buffer, r, rad, touched, tile, wet, burnt, mode)) return
         if (touched != null && tile > 0 && applyBlocks(buffer, r, rad, touched, tile, wet, burnt, mode)) return
         val n = w * h
         val ws = takeWork(n)
@@ -71,6 +72,104 @@ object StrokeEffects {
             buffer.setPixels(px, 0, w, r.left, r.top, w, h)
         } finally {
             giveWork(ws)
+        }
+    }
+
+    /**
+     * Große Pinsel: Das weichgezeichnete Alpha hat keine feinen Einzelheiten und wird darum aus einem 4- bzw. 8-fach
+     * verkleinerten Alpha bestimmt und beim Schattieren interpoliert. Gelesen und geschrieben werden nur berührte Kacheln,
+     * verteilt auf alle Kerne. false bei kleinem Radius (dort rechnen die genauen Wege schnell genug).
+     */
+    private fun applyCoarse(
+        buffer: Bitmap, r: Rect, rad: Int, touched: BitSet, tile: Int, wet: Float, burnt: Float, mode: Int,
+    ): Boolean {
+        val f = if (rad >= 32) 8 else if (rad >= 16) 4 else return false
+        if (tile % f != 0) return false
+        val ntx = (buffer.width + tile - 1) / tile
+        val list = ArrayList<Rect>()
+        var k = touched.nextSetBit(0)
+        while (k >= 0) {
+            val t = Rect((k % ntx) * tile, (k / ntx) * tile, (k % ntx + 1) * tile, (k / ntx + 1) * tile)
+            if (t.intersect(r)) list += t
+            k = touched.nextSetBit(k + 1)
+        }
+        if (list.isEmpty()) return true
+        val gx = r.left / f; val gy = r.top / f
+        val gw = (r.right + f - 1) / f - gx; val gh = (r.bottom + f - 1) / f - gy
+        var low = FloatArray(gw * gh)
+        // 1. Alpha je Zelle mitteln (eine Zelle liegt immer ganz in einer Kachel)
+        eachTile(list, tile) { t, px ->
+            val w = t.width()
+            buffer.getPixels(px, 0, w, t.left, t.top, w, t.height())
+            var cy = t.top / f
+            while (cy * f < t.bottom) {
+                val y0 = max(cy * f, t.top); val y1 = min(cy * f + f, t.bottom)
+                var cx = t.left / f
+                while (cx * f < t.right) {
+                    val x0 = max(cx * f, t.left); val x1 = min(cx * f + f, t.right)
+                    var sum = 0
+                    for (y in y0 until y1) { val o = (y - t.top) * w - t.left; for (x in x0 until x1) sum += px[o + x] ushr 24 }
+                    low[(cy - gy) * gw + cx - gx] = sum / (255f * (y1 - y0) * (x1 - x0))
+                    cx++
+                }
+                cy++
+            }
+        }
+        // 2. zweimal weichzeichnen
+        val reach = ((2 * rad + 1f) / f - 1f) / 2f
+        var tmp = FloatArray(low.size)
+        repeat(2) {
+            boxLine(low, tmp, gw, gh, 1, gw, reach); val a = low; low = tmp; tmp = a
+            boxLine(low, tmp, gh, gw, gw, 1, reach); val b = low; low = tmp; tmp = b
+        }
+        val soft = low
+        // 3. schattieren
+        eachTile(list, tile) { t, px ->
+            val w = t.width(); val h = t.height()
+            buffer.getPixels(px, 0, w, t.left, t.top, w, h)
+            for (y in 0 until h) {
+                val v = ((t.top + y + 0.5f) / f - 0.5f - gy).coerceIn(0f, gh - 1f)
+                val j0 = v.toInt(); val j1 = min(j0 + 1, gh - 1); val fy = v - j0
+                for (x in 0 until w) {
+                    val i = y * w + x
+                    if ((px[i] ushr 24) == 0) continue
+                    val u = ((t.left + x + 0.5f) / f - 0.5f - gx).coerceIn(0f, gw - 1f)
+                    val i0 = u.toInt(); val i1 = min(i0 + 1, gw - 1); val fx = u - i0
+                    val a = soft[j0 * gw + i0]; val b = soft[j0 * gw + i1]
+                    val c = soft[j1 * gw + i0]; val d = soft[j1 * gw + i1]
+                    val top = a + (b - a) * fx
+                    shadePixel(px, i, top + (c + (d - c) * fx - top) * fy, wet, burnt, mode)
+                }
+            }
+            buffer.setPixels(px, 0, w, t.left, t.top, w, h)
+        }
+        return true
+    }
+
+    /** Ruft [fn] für alle Kacheln auf mehreren Kernen auf, je Thread mit eigenem Pixelspeicher. */
+    private inline fun eachTile(list: List<Rect>, tile: Int, crossinline fn: (Rect, IntArray) -> Unit) {
+        val next = java.util.concurrent.atomic.AtomicInteger()
+        BrushParallel.run(min(BrushParallel.THREADS, list.size)) {
+            val px = IntArray(tile * tile)
+            while (true) { val n = next.getAndIncrement(); if (n >= list.size) break; fn(list[n], px) }
+        }
+    }
+
+    /**
+     * Gleitender Mittelwert über ±[reach] Zellen (auch Bruchteile) entlang einer Richtung: [n] Werte im Abstand [step] in
+     * jeder der [lines] Zeilen (Abstand [stride]); Ränder fortgesetzt.
+     */
+    private fun boxLine(src: FloatArray, dst: FloatArray, n: Int, lines: Int, step: Int, stride: Int, reach: Float) {
+        val k = reach.toInt(); val part = reach - k
+        val width = 2 * reach + 1
+        for (line in 0 until lines) {
+            val o = line * stride
+            for (i in 0 until n) {
+                var sum = 0f
+                for (d in -k..k) sum += src[o + (i + d).coerceIn(0, n - 1) * step]
+                sum += part * (src[o + (i - k - 1).coerceIn(0, n - 1) * step] + src[o + (i + k + 1).coerceIn(0, n - 1) * step])
+                dst[o + i * step] = sum / width
+            }
         }
     }
 

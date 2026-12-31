@@ -56,7 +56,7 @@ Native Android-Zeichen-App für Tablets mit Stift. Funktionsumfang, Gesten, Tast
 ## Technik
 
 - **Sprache:** Kotlin 2.1 · **UI:** Jetpack Compose (Material 3) + eigene `View` für die Leinwand
-- **Rendering:** Android-Canvas (hardwarebeschleunigt), Ebenen als `ARGB_8888`-Bitmaps, `BlendMode` (API 29+)
+- **Rendering:** Android-Canvas (hardwarebeschleunigt), Ebenen als 256×256-Kacheln, `BlendMode` (API 29+)
 - **Min. SDK:** 29 (Android 10) · **Target SDK:** 35
 - **Build:** Gradle 8.14, AGP 8.11
 
@@ -106,6 +106,8 @@ Voraussetzungen: JDK 17+, Android SDK (Platform 35). Pfad zum SDK in `local.prop
 
 - [`docs/FUNKTIONSANLEITUNG.md`](docs/FUNKTIONSANLEITUNG.md) – Funktions- und Verhaltensbeschreibung aller Bereiche
 - [`docs/LUECKEN.md`](docs/LUECKEN.md) – Abgleich mit dem Umsetzungsstand und Arbeitspakete
+- [`docs/RELEASE_NOTES_2.0.0.md`](docs/RELEASE_NOTES_2.0.0.md) – Release Notes zu Version 2.0.0
+- [`docs/ANDROID_TILED_ENGINE.md`](docs/ANDROID_TILED_ENGINE.md) – Aufbau der Zeichen- und Darstellungsengine
 - [`docs/RELEASE_NOTES_1.0.0.md`](docs/RELEASE_NOTES_1.0.0.md) – Release Notes zu Version 1.0.0
 
 ## Windows-Version

@@ -1,7 +1,11 @@
 package at.techgaisi.farbwerk.ui.color
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,71 +47,88 @@ import at.techgaisi.farbwerk.color.ColorMath
 import at.techgaisi.farbwerk.ui.theme.LocalUi
 import kotlin.math.roundToInt
 
-/** Werte: HSB-Regler, RGB-Regler und editierbarer Hex-Code. */
+/** Zuletzt gewähltes Farbmodell (true = RGB). */
+private var showRgb by mutableStateOf(false)
+
+/** Werte: Umschalter HSB | RGB, eine Karte mit drei Reglern und eine Zeile mit editierbarem Hex-Code. */
 @Composable
 fun ValuesTab(model: HsvModel) {
     val ui = LocalUi.current
     val argb = model.argb
     val r = ColorMath.red(argb); val g = ColorMath.green(argb); val b = ColorMath.blue(argb)
+    val card = RoundedCornerShape(10.dp)
+    val inset = ui.text.copy(alpha = 0.06f)
 
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        SectionTitle("HSB")
-        LabeledSlider(
-            "Farbton", "${model.h.roundToInt()}°", model.h / 360f,
-            Brush.horizontalGradient(HueColors), ColorMath.hsvToArgb(model.h, 1f, 1f).toUiColor(),
-            onChange = { model.set(h = it * 360f) }, onRelease = { model.release() }
-        )
-        LabeledSlider(
-            "Sättigung", "${(model.s * 100).roundToInt()} %", model.s,
-            Brush.horizontalGradient(listOf(
-                ColorMath.hsvToArgb(model.h, 0f, model.v).toUiColor(),
-                ColorMath.hsvToArgb(model.h, 1f, model.v).toUiColor()
-            )),
-            argb.toUiColor(), onChange = { model.set(s = it) }, onRelease = { model.release() }
-        )
-        LabeledSlider(
-            "Helligkeit", "${(model.v * 100).roundToInt()} %", model.v,
-            Brush.horizontalGradient(listOf(Color.Black, ColorMath.hsvToArgb(model.h, model.s, 1f).toUiColor())),
-            argb.toUiColor(), onChange = { model.set(v = it) }, onRelease = { model.release() }
-        )
-
-        Spacer(Modifier.height(10.dp))
-        SectionTitle("RGB")
-        LabeledSlider(
-            "Rot", "$r", r / 255f,
-            Brush.horizontalGradient(listOf(Color(ColorMath.argb(0, g, b)), Color(ColorMath.argb(255, g, b)))),
-            argb.toUiColor(),
-            onChange = { model.setArgbLive(ColorMath.argb((it * 255).roundToInt(), g, b)) }, onRelease = { model.release() }
-        )
-        LabeledSlider(
-            "Grün", "$g", g / 255f,
-            Brush.horizontalGradient(listOf(Color(ColorMath.argb(r, 0, b)), Color(ColorMath.argb(r, 255, b)))),
-            argb.toUiColor(),
-            onChange = { model.setArgbLive(ColorMath.argb(r, (it * 255).roundToInt(), b)) }, onRelease = { model.release() }
-        )
-        LabeledSlider(
-            "Blau", "$b", b / 255f,
-            Brush.horizontalGradient(listOf(Color(ColorMath.argb(r, g, 0)), Color(ColorMath.argb(r, g, 255)))),
-            argb.toUiColor(),
-            onChange = { model.setArgbLive(ColorMath.argb(r, g, (it * 255).roundToInt())) }, onRelease = { model.release() }
-        )
-
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Hex", color = ui.textMuted, fontSize = 12.sp, modifier = Modifier.width(76.dp))
+        Row(Modifier.fillMaxWidth().height(36.dp).clip(card).background(inset).padding(2.dp)) {
+            for (rgb in listOf(false, true)) {
+                val active = showRgb == rgb
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                        .background(if (active) ui.accent else Color.Transparent)
+                        .clickable { showRgb = rgb },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (rgb) "RGB" else "HSB", color = if (active) ui.onAccent else ui.text, fontSize = 13.sp,
+                        fontWeight = if (active) FontWeight.Medium else FontWeight.Normal)
+                }
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().height(188.dp).clip(card).background(inset).padding(start = 13.dp, end = 4.dp, top = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            if (!showRgb) {
+                LabeledSlider(
+                    "Farbton", "H", "${model.h.roundToInt()}°", model.h / 360f,
+                    Brush.horizontalGradient(HueColors), ColorMath.hsvToArgb(model.h, 0.8f, 0.92f).toUiColor(),
+                    onChange = { model.set(h = it * 360f) }, onRelease = { model.release() }
+                )
+                LabeledSlider(
+                    "Sättigung", "S", "${(model.s * 100).roundToInt()} %", model.s,
+                    Brush.horizontalGradient(listOf(
+                        ColorMath.hsvToArgb(model.h, 0f, model.v).toUiColor(),
+                        ColorMath.hsvToArgb(model.h, 1f, model.v).toUiColor()
+                    )),
+                    argb.toUiColor(), onChange = { model.set(s = it) }, onRelease = { model.release() }
+                )
+                LabeledSlider(
+                    "Helligkeit", "B", "${(model.v * 100).roundToInt()} %", model.v,
+                    Brush.horizontalGradient(listOf(Color.Black, Color.White)),
+                    ColorMath.hsvToArgb(0f, 0f, model.v).toUiColor(), onChange = { model.set(v = it) }, onRelease = { model.release() }
+                )
+            } else {
+                LabeledSlider(
+                    "Rot", "R", "$r", r / 255f,
+                    Brush.horizontalGradient(listOf(Color(ColorMath.argb(0, g, b)), Color(ColorMath.argb(255, g, b)))),
+                    argb.toUiColor(),
+                    onChange = { model.setArgbLive(ColorMath.argb((it * 255).roundToInt(), g, b)) }, onRelease = { model.release() }
+                )
+                LabeledSlider(
+                    "Grün", "G", "$g", g / 255f,
+                    Brush.horizontalGradient(listOf(Color(ColorMath.argb(r, 0, b)), Color(ColorMath.argb(r, 255, b)))),
+                    argb.toUiColor(),
+                    onChange = { model.setArgbLive(ColorMath.argb(r, (it * 255).roundToInt(), b)) }, onRelease = { model.release() }
+                )
+                LabeledSlider(
+                    "Blau", "B", "$b", b / 255f,
+                    Brush.horizontalGradient(listOf(Color(ColorMath.argb(r, g, 0)), Color(ColorMath.argb(r, g, 255)))),
+                    argb.toUiColor(),
+                    onChange = { model.setArgbLive(ColorMath.argb(r, g, (it * 255).roundToInt())) }, onRelease = { model.release() }
+                )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().height(44.dp).clip(card).background(inset).padding(start = 13.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Hexadezimal", color = ui.text, fontSize = 14.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
             HexField(argb) { model.pick(it) }
         }
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text, color = LocalUi.current.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(bottom = 4.dp, top = 2.dp)
-    )
 }
 
 /** Hex-Eingabe: übernimmt bei 6 gültigen Zeichen bzw. bei "Fertig"; ungültige Eingabe wird zurückgesetzt. */
@@ -130,12 +151,12 @@ private fun HexField(color: Int, onCommit: (Int) -> Unit) {
 
     Box(
         Modifier
-            .background(ui.panelElevated, RoundedCornerShape(6.dp))
-            .border(0.5.dp, ui.divider, RoundedCornerShape(6.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .size(width = 84.dp, height = 28.dp)
+            .background(ui.text.copy(alpha = 0.06f), RoundedCornerShape(6.dp)),
+        contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("#", color = ui.textMuted, fontSize = 15.sp, fontFamily = FontFamily.Monospace)
+            Text("#", color = ui.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
             BasicTextField(
                 value = value,
                 onValueChange = { nv ->
@@ -144,12 +165,12 @@ private fun HexField(color: Int, onCommit: (Int) -> Unit) {
                     if (filtered.length == 6) ColorMath.parseHex(filtered)?.let(onCommit)
                 },
                 singleLine = true,
-                textStyle = TextStyle(color = ui.text, fontSize = 15.sp, fontFamily = FontFamily.Monospace),
+                textStyle = TextStyle(color = ui.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace),
                 cursorBrush = SolidColor(ui.accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),
                 modifier = Modifier
-                    .width(90.dp)
+                    .width(52.dp)
                     .onFocusChanged {
                         if (focused && !it.isFocused) commit()
                         focused = it.isFocused

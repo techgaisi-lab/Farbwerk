@@ -61,12 +61,12 @@ fun AdjustmentsMenu(state: EditorState, modifier: Modifier = Modifier) {
                         .clickable { startAdjustment(state, k) }
                         .background(if (active) ui.selectedRow.copy(alpha = 0.35f) else androidx.compose.ui.graphics.Color.Transparent)
                         .padding(horizontal = 16.dp)
-                        .height(46.dp),
+                        .height(38.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(iconFor(k), null, tint = ui.icon, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Text(k.label, color = ui.text, fontSize = 15.sp)
+                    Icon(iconFor(k), null, tint = ui.icon, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(k.label, color = ui.text, fontSize = 15.sp, maxLines = 1)
                 }
             }
         }

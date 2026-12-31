@@ -104,11 +104,14 @@ fun EditorScreen(state: EditorState) {
     TrackPreviousBrushes(state)
 
     Box(Modifier.fillMaxSize().background(ui.workspace)) {
+        val density = LocalDensity.current
+        val chromeTop = WindowInsets.statusBars.getTop(density) + with(density) { UiMetrics.topBarHeight.toPx() }
         var layerPick by remember { mutableStateOf<FloatArray?>(null) }
         AndroidView(
             factory = { ctx -> CanvasView(ctx, state).also { state.canvasView = it } },
             update = { cv ->
                 state.canvasView = cv
+                cv.chromeTop = chromeTop
                 cv.quickMenuHook = QuickMenuController.bind(state)
                 cv.onStrokeActivity = { active -> auto.onStroke(active, state.prefs.autoFullscreen) }
                 cv.onSelectLayerAt = { dx, dy, wx, wy -> layerPick = floatArrayOf(dx, dy, wx, wy) }
@@ -192,14 +195,14 @@ fun EditorScreen(state: EditorState) {
 
         // Overlays aus dem Aktionen-Modul (Zuschneiden, Zeichenhilfe-Editor, Text, Referenz, Animation)
         at.techgaisi.farbwerk.ui.actions.ActionOverlays(state)
-        if (state.context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+        if (at.techgaisi.farbwerk.render.EngineDiagnostics.visible) {
             at.techgaisi.farbwerk.render.EngineDiagnosticsOverlay(Modifier.align(Alignment.BottomStart))
         }
     }
 }
 
 /**
- * Seitenleiste (UI_SPEC §2): bündig am Bildschirmrand (x = 0), Mitte bei ~45 % der Bildschirmhöhe.
+ * Seitenleiste (UI_SPEC §2): bündig am Bildschirmrand (x = 0), Mitte bei 53 % der Bildschirmhöhe.
  * Die Rillenhöhe passt sich an kleine Bildschirme an; über den Modifizierer lässt sich die Leiste senkrecht
  * verschieben ([Prefs.sidebarOffset] −1…1 relativ zum freien Weg). Im Vollbild gleitet sie seitlich heraus.
  */
@@ -213,7 +216,7 @@ private fun SidebarArea(state: EditorState, visible: Boolean) {
         val available = maxHeight - reserveTop - reserveBottom
         val slider = sidebarSliderHeight(available)
         val total = sidebarTotalHeight(slider)
-        // Grundlage: Mitte bei 45 % der Höhe, aber nie unter die obere Leiste oder über den unteren Rand
+        // Grundlage: Mitte bei 53 % der Höhe, aber nie unter die obere Leiste oder über den unteren Rand
         val maxTop = (maxHeight - reserveBottom - total).coerceAtLeast(reserveTop)
         val baseTop = (maxHeight * UiMetrics.sidebarCenterFraction - total / 2).coerceIn(reserveTop, maxTop)
         // Verschiebeweg: der kleinere freie Weg nach oben bzw. unten (symmetrisch um die Grundlage)
@@ -251,20 +254,18 @@ private fun TrackPreviousBrushes(state: EditorState) {
 /**
  * Obere Leiste (UI_SPEC §1): 44 dp hoch, Farbe `bar`, ohne Rand und Schatten.
  *
- *  - Links ab x = 12 dp „Galerie“ (15 sp, 400), dann 4 Symbole (22 dp) mit 36 dp Mitte-zu-Mitte, das erste
- *    20 dp rechts vom Text. Aktiv/geöffnet: blaue Kreisscheibe Ø 30 dp hinter dem weißen Symbol.
- *  - Rechts (Farbkreis 14 dp vom Rand) Malen, Wischen, Radieren, Ebenen (24 dp) mit 44 dp Mitte-zu-Mitte und
+ *  - Links ab x = 41 dp „Galerie“ (17 sp, 400), dann 4 Symbole auf dunklen Kreisscheiben Ø 32 dp, erste Mitte
+ *    bei x = 134 dp, Schrittweite 58 dp. Aktiv/geöffnet: Scheibe in `accent`, Symbol weiß.
+ *  - Rechts (Farbkreis 48 dp vom Rand) Malen, Wischen, Radieren, Ebenen mit 70 dp Mitte-zu-Mitte und
  *    der Farbkreis (Ø 28 dp). Aktives Werkzeug / offenes Ebenen-Panel: Symbol in `accent`, kein Kreis.
  */
 @Composable
 private fun TopBar(state: EditorState, anchors: PopoverAnchors) {
     val ui = LocalUi.current
-    val hit = UiMetrics.topIconHit
-    val rightHit = UiMetrics.topRightIconPitch
     val circle = UiMetrics.topActiveCircle
     // Klickfläche des Textes hat 8 dp Innenabstand; Text beginnt trotzdem bei x = 12 dp
     val textPad = 8.dp
-    Box(
+    BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .background(ui.bar)
@@ -274,28 +275,31 @@ private fun TopBar(state: EditorState, anchors: PopoverAnchors) {
             // Berührungen der Leiste nicht zur Leinwand durchlassen
             .clickable(remember { MutableInteractionSource() }, indication = null) {}
     ) {
+        // Auf schmalen Fenstern rücken die Symbole gleichmäßig zusammen, ab 740 dp gelten die vollen Abstände
+        val fit = (maxWidth / 740.dp).coerceIn(0.6f, 1f)
+        val hit = UiMetrics.topIconHit * fit
+        val rightHit = UiMetrics.topRightIconPitch * fit
         // ---------- links ----------
+        Text(
+                "Galerie", color = ui.topLeft, fontSize = UiMetrics.galleryText, fontWeight = FontWeight.Normal,
+                maxLines = 1,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = UiMetrics.topBarSidePadding * fit - textPad)
+                    .clip(RoundedCornerShape(8.dp)).clickable { state.closeToGallery() }
+                    .padding(horizontal = textPad, vertical = 10.dp)
+        )
         Row(
-            Modifier.align(Alignment.CenterStart).padding(start = UiMetrics.topBarSidePadding - textPad),
+            Modifier.align(Alignment.CenterStart).padding(start = UiMetrics.topFirstIconCenter * fit - hit / 2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                "Galerie", color = ui.text, fontSize = UiMetrics.galleryText, fontWeight = FontWeight.Normal,
-                maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { state.closeToGallery() }
-                    .padding(horizontal = textPad, vertical = 10.dp)
-            )
-            // Linke Kante des ersten Symbols 20 dp nach dem Text
-            Spacer(Modifier.width(UiMetrics.galleryToFirstIcon - textPad - (hit - UiMetrics.topIconSize) / 2))
             ToolIconButton(
                 AppIcons.Actions, "Aktionen", active = state.openPanel == Panel.ACTIONS,
-                size = hit, iconSize = UiMetrics.topIconSize, activeCircle = circle,
+                size = hit, iconSize = UiMetrics.topIconSize, activeCircle = circle, idleCircle = ui.topCircle,
                 modifier = Modifier.popoverAnchor(anchors, PopoverAnchors.Keys.ACTIONS),
             ) { togglePanel(state, Panel.ACTIONS) }
             ToolIconButton(
                 AppIcons.Adjust, "Anpassungen",
                 active = state.openPanel == Panel.ADJUSTMENTS || state.tool == Tool.ADJUST,
-                size = hit, iconSize = UiMetrics.topIconSize, activeCircle = circle,
+                size = hit, iconSize = UiMetrics.topIconSize, activeCircle = circle, idleCircle = ui.topCircle,
                 modifier = Modifier.popoverAnchor(anchors, PopoverAnchors.Keys.ADJUST),
             ) {
                 if (state.tool == Tool.ADJUST && state.openPanel != Panel.ADJUSTMENTS) {
@@ -306,7 +310,7 @@ private fun TopBar(state: EditorState, anchors: PopoverAnchors) {
             }
             ToolIconButton(
                 AppIcons.Select, "Auswahl", active = state.tool == Tool.SELECT,
-                size = hit, iconSize = UiMetrics.topIconSize, activeCircle = circle,
+                size = hit, iconSize = UiMetrics.topIconSize, activeCircle = circle, idleCircle = ui.topCircle,
                 modifier = Modifier.popoverAnchor(anchors, PopoverAnchors.Keys.SELECT),
                 // Halten: letzte Auswahl neu laden
                 onLongClick = { state.openPanel = Panel.NONE; state.selectionTool.reloadLast() },
@@ -316,7 +320,7 @@ private fun TopBar(state: EditorState, anchors: PopoverAnchors) {
             }
             ToolIconButton(
                 AppIcons.Transform, "Transformieren", active = state.tool == Tool.TRANSFORM,
-                size = hit, iconSize = UiMetrics.topIconSize, activeCircle = circle,
+                size = hit, iconSize = UiMetrics.topIconSize, activeCircle = circle, idleCircle = ui.topCircle,
                 modifier = Modifier.popoverAnchor(anchors, PopoverAnchors.Keys.TRANSFORM),
             ) {
                 state.openPanel = Panel.NONE
@@ -328,12 +332,12 @@ private fun TopBar(state: EditorState, anchors: PopoverAnchors) {
         Row(
             // Farbkreis-Slot (44 dp) zentriert den 28-dp-Kreis → rechter Kreisrand bei 14 dp vom Rand
             Modifier.align(Alignment.CenterEnd)
-                .padding(end = UiMetrics.topBarEndPadding - (rightHit - UiMetrics.colorDot) / 2),
+                .padding(end = (UiMetrics.topBarEndPadding * fit - (rightHit - UiMetrics.colorDot) / 2).coerceAtLeast(0.dp)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BrushToolButton(state, anchors, Tool.PAINT, AppIcons.Paint, "Malen", PopoverAnchors.Keys.PAINT)
-            BrushToolButton(state, anchors, Tool.SMUDGE, AppIcons.Smudge, "Wischen", PopoverAnchors.Keys.SMUDGE)
-            BrushToolButton(state, anchors, Tool.ERASE, AppIcons.Erase, "Radieren", PopoverAnchors.Keys.ERASE)
+            BrushToolButton(state, anchors, rightHit, Tool.PAINT, AppIcons.Paint, "Malen", PopoverAnchors.Keys.PAINT)
+            BrushToolButton(state, anchors, rightHit, Tool.SMUDGE, AppIcons.Smudge, "Wischen", PopoverAnchors.Keys.SMUDGE)
+            BrushToolButton(state, anchors, rightHit, Tool.ERASE, AppIcons.Erase, "Radieren", PopoverAnchors.Keys.ERASE)
             ToolIconButton(
                 AppIcons.Layers, "Ebenen", active = state.openPanel == Panel.LAYERS,
                 size = rightHit, iconSize = UiMetrics.topRightIconSize,
@@ -377,6 +381,7 @@ private fun togglePanel(state: EditorState, p: Panel) {
 private fun BrushToolButton(
     state: EditorState,
     anchors: PopoverAnchors,
+    pitch: androidx.compose.ui.unit.Dp,
     tool: Tool,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
@@ -397,7 +402,7 @@ private fun BrushToolButton(
     } else null
     ToolIconButton(
         icon, label, active = state.tool == tool,
-        size = UiMetrics.topRightIconPitch, iconSize = UiMetrics.topRightIconSize,
+        size = pitch, iconSize = UiMetrics.topRightIconSize,
         modifier = Modifier.popoverAnchor(anchors, anchorKey),
         onLongClick = hold,
     ) {

@@ -159,3 +159,9 @@ class Bundle : BaseBundle() {
 
 /** Marker wie auf Android (Uri, Intents …). */
 interface Parcelable
+
+/** Speicherangaben für die Engine-Statistik. */
+object Debug {
+    fun getNativeHeapAllocatedSize(): Long = 0L
+    fun getPss(): Long = Runtime.getRuntime().let { (it.totalMemory() - it.freeMemory()) / 1024 }
+}

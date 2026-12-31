@@ -1,5 +1,7 @@
 # Android: Performance-Untersuchung und erster Fix
 
+> Historischer Stand. Eingabe, Strichanzeige und Compositor sind inzwischen ersetzt, siehe [ANDROID_TILED_ENGINE.md](ANDROID_TILED_ENGINE.md).
+
 Untersuchter Stand: `5fd70aad76c659dbd62490e72e2b738befc9ca10` (main).
 Gemeldetes Gerät: Galaxy Tab S10 Ultra mit laut Nutzer aktueller One UI. Der Einbruch tritt beim Hinzufügen von Ebenen und Verwenden mehrerer unterschiedlicher Pinsel auf; genaue Android-/One-UI-Buildnummer und Leinwandgröße sind noch unbekannt.
 

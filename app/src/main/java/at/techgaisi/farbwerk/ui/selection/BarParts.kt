@@ -1,5 +1,9 @@
 package at.techgaisi.farbwerk.ui.selection
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -106,15 +110,39 @@ fun BarRow(content: @Composable RowScope.() -> Unit) {
     )
 }
 
+/**
+ * Zweireihige Werkzeugleiste (Auswahl, Transformieren): oben die Modi als gleich breite Reiter, darunter die
+ * Optionen als Symbole mit Beschriftung. Auf schmalen Bildschirmen scrollt jede Reihe für sich.
+ */
+@Composable
+fun ModeOptionsBar(
+    maxWidth: Dp,
+    modes: @Composable RowScope.(Modifier) -> Unit,
+    options: @Composable RowScope.(Modifier) -> Unit,
+) {
+    val ui = LocalUi.current
+    val wide = maxWidth >= 600.dp
+    FloatingBar(if (wide) Modifier.width(minOf(maxWidth, 680.dp)) else Modifier.widthIn(max = maxWidth)) {
+        for ((i, row) in listOf(modes, options).withIndex()) {
+            if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(0.5.dp).background(ui.divider))
+            Row(
+                if (wide) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { row(if (wide) Modifier.weight(1f) else Modifier) }
+        }
+    }
+}
+
 /** Modus-Reiter (Text, aktiv blau hervorgehoben, Farbwechsel animiert). */
 @Composable
-fun ModeTab(label: String, active: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
+fun ModeTab(label: String, active: Boolean, icon: ImageVector? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ui = LocalUi.current
     val bg by animateColorAsState(if (active) ui.accent.copy(alpha = 0.2f) else Color.Transparent, tween(150), label = "tabBg")
     val fg by animateColorAsState(if (active) ui.accent else ui.text, tween(150), label = "tabFg")
     Box(
-        Modifier
-            .height(44.dp)
+        modifier
+            .height(38.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(bg)
             .clickable(onClick = onClick)

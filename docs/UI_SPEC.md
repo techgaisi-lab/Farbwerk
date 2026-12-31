@@ -5,6 +5,8 @@ Ziel: Form, Position, Größe, Farben, Typografie und Zustände entsprechen den 
 App-Name „Farbwerk“ statt Original-Name, eigene Icons (gleiche Bedeutung, gleiche Größe/Strichstärke/Position),
 eigene Pinselnamen und -vorschauen.
 
+> **Maße:** Verbindlich sind die nachgemessenen Werte in `ui/theme/Theme.kt` (`UiMetrics`). Weicht eine Zahl in diesem Dokument davon ab, gilt `UiMetrics`.
+
 Referenzbilder (nur zum Ansehen, nicht ins Repo kopieren): `/mnt/user-data/uploads/*.webp`
 
 ---
